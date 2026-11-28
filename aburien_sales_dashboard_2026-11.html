@@ -165,17 +165,6 @@
     </div>
   </section>
 
-  <!-- Review comments -->
-  <section class="card p-5">
-    <h3 class="font-bold mb-1">③ 週次振り返り <span id="cmWeek" class="num text-sm" style="color:var(--ember)"></span></h3>
-    <p class="text-xs mb-4" style="color:var(--sub)">入力内容は週ごとに自動保存されます。</p>
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div><div class="label mb-1">良かった点</div><textarea id="cmGood" placeholder="例：金曜の団体予約2件で客数+18名"></textarea></div>
-      <div><div class="label mb-1">課題</div><textarea id="cmIssue" placeholder="例：火・水の平日ディナーが目標比85%"></textarea></div>
-      <div><div class="label mb-1">来週のアクション</div><textarea id="cmAction" placeholder="例：平日限定の上タン盛り合わせをSNS告知"></textarea></div>
-    </div>
-  </section>
-
   <!-- Data entry -->
   <section class="card p-5 no-print-keep">
     <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
@@ -460,13 +449,6 @@ function render(){
     return `<tr style="font-weight:700"><td>月計</td><td>${MONTH}/1–${MONTH}/${DAYS}</td><td>${yen(tot.s)}</td><td>${yen(state.target)}</td><td>${pct(tot.s/state.target)}</td><td></td><td>${tot.g?tot.g.toLocaleString():'—'}</td><td>${yen(tot.g?tot.s/tot.g:NaN)}</td><td>${yen(entered?tot.s/entered:NaN)}</td><td></td></tr>`;
   })();
 
-  // comments
-  const c = state.comments[currentWeek] || {};
-  document.getElementById('cmWeek').textContent = `${md(wk.from)}〜${md(wk.to)}`;
-  document.getElementById('cmGood').value = c.good || '';
-  document.getElementById('cmIssue').value = c.issue || '';
-  document.getElementById('cmAction').value = c.action || '';
-
   // day table (only rebuild when not editing)
   if(!document.activeElement || !document.activeElement.closest('#dayTable')) buildDayTable(T);
   else refreshDayDerived(T);
@@ -520,10 +502,6 @@ function selectWeek(id){ currentWeek = id; render(); }
 document.getElementById('setTarget').addEventListener('change', e => {
   const v = +e.target.value; if(v>0){ state.target = v; state.provisionalTarget = false; save(); render(); }
 });
-['Good','Issue','Action'].forEach(k => document.getElementById('cm'+k).addEventListener('input', e => {
-  state.comments[currentWeek] = state.comments[currentWeek] || {};
-  state.comments[currentWeek][k.toLowerCase()] = e.target.value; save();
-}));
 function setWeight(i, v){ v = +v; if(v>=0){ state.weights[i] = v; save(); render(); } }
 // POS日別売上CSV（Shift-JIS、列「日付」「純売上(税抜)」）を取り込み
 function importCSV(e){
