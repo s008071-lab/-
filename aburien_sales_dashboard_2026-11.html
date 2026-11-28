@@ -401,7 +401,7 @@ function render(){
   for(let d=1; d<=DAYS; d++){
     labels.push(`${d}`);
     t += T[d]; tSeries.push(Math.round(t));
-    if(has(d)){ a += +state.days[key(d)].sales; aSeries.push(a); } else aSeries.push(null);
+    if(has(d)){ a += +state.days[key(d)].sales; aSeries.push(a); } else aSeries.push(d<=L ? a : null);
     if(d===L){ f = a; fSeries.push(a); }
     else if(d>L && L){ f += state.days[key(d)].closed ? 0 : T[d]*(paceRate??1); fSeries.push(Math.round(f)); }
     else fSeries.push(null);
@@ -454,7 +454,7 @@ function render(){
   else refreshDayDerived(T);
   document.getElementById('setTarget').value = state.target;
   if(!document.activeElement || !document.activeElement.closest('#weightInputs'))
-    document.getElementById('weightInputs').innerHTML = DOW.map((n,i)=>`<label class="flex items-center gap-1">${n}<input class="cell sm" style="width:58px" type="number" step="0.05" min="0" value="${state.weights[i]}" onchange="setWeight(${i},this.value)"></label>`).join('');
+    document.getElementById('weightInputs').innerHTML = DOW.map((n,i)=>`<label class="flex items-center gap-1">${n}<input class="cell sm" style="width:76px" type="number" step="0.05" min="0" value="${state.weights[i]}" onchange="setWeight(${i},this.value)"></label>`).join('');
 }
 
 function buildDayTable(T){
