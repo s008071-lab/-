@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>炙縁｜売上報告ダッシュボード（2026年11月・週単位評価版）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.js"></script>
+<style>
+  :root{
+    --ink:#1c1917; --sub:#78716c; --line:#e7e5e4; --bg:#faf7f2; --card:#ffffff;
+    --ember:#b4471f; --ember-soft:#fbeee7; --char:#292524; --gold:#a16207;
+    --good:#15803d; --good-soft:#e8f5ec; --warn:#b45309; --warn-soft:#fdf3e2; --bad:#b91c1c; --bad-soft:#fdecec;
+  }
+  body{font-family:'Noto Sans JP','Inter',sans-serif;background:var(--bg);color:var(--ink);}
+  .num{font-family:'Inter','Noto Sans JP',sans-serif;font-variant-numeric:tabular-nums;}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;}
+  .label{font-size:12px;color:var(--sub);font-weight:500;letter-spacing:.02em;}
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;}
+  .up{color:var(--good);background:var(--good-soft);} .down{color:var(--bad);background:var(--bad-soft);} .flat{color:var(--sub);background:#f5f5f4;}
+  .bar{height:8px;border-radius:999px;background:#f0ebe5;overflow:hidden;position:relative;}
+  .bar>span{display:block;height:100%;border-radius:999px;background:var(--ember);}
+  .bar>i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--char);}
+  .grade{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font:900 34px 'Inter',sans-serif;}
+  .tab{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:#fff;}
+  .tab.active{background:var(--char);color:#fff;border-color:var(--char);}
+  table.data th{font-size:12px;color:var(--sub);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
+  table.data th:first-child,table.data td:first-child{text-align:left;}
+  table.data td{padding:7px 10px;border-bottom:1px solid #f2efeb;text-align:right;white-space:nowrap;font-size:14px;}
+  table.data tr.hl td{background:var(--ember-soft);font-weight:600;}
+  input.cell{width:110px;text-align:right;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;}
+  input.cell.sm{width:70px;}
+  input.cell:focus,textarea:focus,input.set:focus{outline:2px solid var(--ember);outline-offset:0;border-color:transparent;}
+  textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;line-height:1.6;resize:vertical;min-height:84px;}
+  .btn{font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;}
+  .btn:hover{background:#f5f5f4;}
+  .btn.primary{background:var(--ember);color:#fff;border-color:var(--ember);}
+  .sat{color:#1d4ed8;} .sun{color:var(--bad);}
+  @media print{
+    .no-print{display:none!important;}
+    body{background:#fff;}
+    .card{break-inside:avoid;}
+  }
+</style>
+</head>
+<body>
+<div class="max-w-6xl mx-auto px-4 py-6 md:py-8 space-y-6">
+
+  <!-- Header -->
+  <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+    <div>
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-black text-xl" style="background:var(--char)">炙</div>
+        <div>
+          <h1 class="text-2xl md:text-3xl font-black tracking-tight">炙縁 売上報告ダッシュボード</h1>
+          <p class="text-sm" style="color:var(--sub)">週単位評価版｜<span id="hdrWeek"></span> 週報 ＆ 2026年11月 途中経過（<span id="hdrAsOf"></span>時点）</p>
+        </div>
+      </div>
+    </div>
+    <div class="flex flex-wrap gap-2 no-print">
+      <button class="btn" onclick="exportJSON()">データ書き出し</button>
+      <label class="btn cursor-pointer">データ読み込み<input type="file" accept=".json" class="hidden" onchange="importJSON(event)"></label>
+      <button class="btn" onclick="resetSample()">サンプルに戻す</button>
+      <button class="btn primary" onclick="window.print()">印刷 / PDF</button>
+    </div>
+  </header>
+
+  <div id="sampleBanner" class="rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-2" style="background:var(--warn-soft);color:var(--warn)">
+    <strong>サンプルデータ表示中：</strong>数値は仮のものです。下の「日別実績入力」で実績に置き換えると、すべての指標・評価・グラフが自動で再計算されます（入力内容はこのブラウザに保存）。
+  </div>
+
+  <!-- Week selector -->
+  <div class="flex flex-wrap items-center gap-2 no-print">
+    <span class="label mr-1">評価対象週</span>
+    <div id="weekTabs" class="flex flex-wrap gap-2"></div>
+  </div>
+
+  <!-- Weekly KPI -->
+  <section>
+    <h2 class="text-lg font-bold mb-3">① 週報 <span id="wkTitle" class="num" style="color:var(--ember)"></span></h2>
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-4">
+      <div class="card p-5 lg:col-span-1 flex flex-col gap-3">
+        <div class="label">週評価</div>
+        <div class="flex items-center gap-4">
+          <div id="wkGrade" class="grade"></div>
+          <div>
+            <div class="num text-3xl font-bold" id="wkRate"></div>
+            <div class="text-xs" style="color:var(--sub)">週目標達成率</div>
+          </div>
+        </div>
+        <p id="wkGradeText" class="text-sm leading-relaxed"></p>
+        <p class="text-[11px]" style="color:var(--sub)">S ≥110% / A ≥100% / B ≥90% / C ≥80% / D &lt;80%</p>
+      </div>
+      <div class="lg:col-span-3 grid grid-cols-2 md:grid-cols-3 gap-4" id="wkKpis"></div>
+    </div>
+  </section>
+
+  <!-- Week charts -->
+  <section class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+    <div class="card p-5 lg:col-span-3">
+      <div class="flex items-baseline justify-between mb-2">
+        <h3 class="font-bold">日別売上 vs 日別目標</h3>
+        <span class="label">棒：実績　線：目標</span>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="chWeekDaily"></canvas></div>
+    </div>
+    <div class="card p-5 lg:col-span-2">
+      <h3 class="font-bold mb-3">曜日別ハイライト</h3>
+      <div id="wkHighlights" class="space-y-3 text-sm"></div>
+    </div>
+  </section>
+
+  <!-- Month progress -->
+  <section>
+    <h2 class="text-lg font-bold mb-3">② 11月 途中経過</h2>
+    <div class="card p-5 mb-4">
+      <div class="flex flex-wrap items-end justify-between gap-3 mb-3">
+        <div>
+          <div class="label">月累計売上 / 月目標</div>
+          <div class="num text-3xl font-bold"><span id="moActual"></span><span class="text-base font-medium" style="color:var(--sub)"> / <span id="moTarget"></span></span></div>
+        </div>
+        <div class="text-right">
+          <div class="label">月目標進捗率</div>
+          <div class="num text-3xl font-bold" id="moRate"></div>
+        </div>
+      </div>
+      <div class="bar" style="height:12px"><span id="moBar"></span><i id="moPace"></i></div>
+      <div class="flex justify-between text-xs mt-2" style="color:var(--sub)">
+        <span>黒線＝本日時点の目標ペース（<span id="moPaceTxt" class="num"></span>）</span>
+        <span id="moPaceGap" class="num font-semibold"></span>
+      </div>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="moKpis"></div>
+  </section>
+
+  <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+    <div class="card p-5">
+      <div class="flex items-baseline justify-between mb-2">
+        <h3 class="font-bold">累計売上の推移</h3>
+        <span class="label">実績 / 目標ペース / 着地予測</span>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="chCum"></canvas></div>
+    </div>
+    <div class="card p-5">
+      <div class="flex items-baseline justify-between mb-2">
+        <h3 class="font-bold">週別 目標達成率</h3>
+        <span class="label">100%ライン基準</span>
+      </div>
+      <div style="position:relative;height:280px"><canvas id="chWeeks"></canvas></div>
+    </div>
+  </section>
+
+  <!-- Weekly table -->
+  <section class="card p-5">
+    <h3 class="font-bold mb-3">週別サマリー</h3>
+    <div class="overflow-x-auto">
+      <table class="data w-full num">
+        <thead><tr><th>週</th><th>期間</th><th>売上</th><th>週目標</th><th>達成率</th><th>評価</th><th>客数</th><th>客単価</th><th>日平均</th><th>前週比</th></tr></thead>
+        <tbody id="weekTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Review comments -->
+  <section class="card p-5">
+    <h3 class="font-bold mb-1">③ 週次振り返り <span id="cmWeek" class="num text-sm" style="color:var(--ember)"></span></h3>
+    <p class="text-xs mb-4" style="color:var(--sub)">入力内容は週ごとに自動保存されます。</p>
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div><div class="label mb-1">良かった点</div><textarea id="cmGood" placeholder="例：金曜の団体予約2件で客数+18名"></textarea></div>
+      <div><div class="label mb-1">課題</div><textarea id="cmIssue" placeholder="例：火・水の平日ディナーが目標比85%"></textarea></div>
+      <div><div class="label mb-1">来週のアクション</div><textarea id="cmAction" placeholder="例：平日限定の上タン盛り合わせをSNS告知"></textarea></div>
+    </div>
+  </section>
+
+  <!-- Data entry -->
+  <section class="card p-5 no-print-keep">
+    <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+      <div>
+        <h3 class="font-bold">日別実績入力</h3>
+        <p class="text-xs" style="color:var(--sub)">売上は税抜で入力。空欄の日は未集計として扱います。「休」にチェックした日は目標配分から除外されます。</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 no-print">
+        <label class="text-sm flex items-center gap-2">月目標（円）
+          <input id="setTarget" class="set cell" style="width:140px" type="number" step="10000">
+        </label>
+      </div>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="data w-full num">
+        <thead><tr><th>日付</th><th>週</th><th>休</th><th>日別目標</th><th>売上（円）</th><th>客数</th><th>客単価</th><th>達成率</th><th class="text-left" style="text-align:left">メモ</th></tr></thead>
+        <tbody id="dayTable"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer class="text-xs pb-6" style="color:var(--sub)">
+    日別目標は月目標を曜日係数（日1.20／月0.80／火0.80／水0.85／木0.90／金1.25／土1.40）で営業日に按分して算出。着地予測＝累計実績＋残り営業日の日別目標×これまでの目標達成率。
+  </footer>
+</div>
+
+<script>
+const YEAR = 2026, MONTH = 11, DAYS = 30;
+const STORE_KEY = 'aburien-sales-2026-11-v1';
+const DOW = ['日','月','火','水','木','金','土'];
+const DOW_WEIGHT = [1.20,0.80,0.80,0.85,0.90,1.25,1.40];
+// 日曜始まりの週区分
+const WEEKS = [
+  {id:'W1', from:1,  to:7},
+  {id:'W2', from:8,  to:14},
+  {id:'W3', from:15, to:21},
+  {id:'W4', from:22, to:28},
+  {id:'W5', from:29, to:30},
+];
+const DEFAULT_WEEK = 'W4';
+
+const key = d => `${YEAR}-${String(MONTH).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+const dow = d => new Date(YEAR, MONTH-1, d).getDay();
+const yen = v => v==null||isNaN(v) ? '—' : '¥' + Math.round(v).toLocaleString('ja-JP');
+const man = v => v==null||isNaN(v) ? '—' : (v/10000).toLocaleString('ja-JP',{maximumFractionDigits:1}) + '万円';
+const pct = (v,dg=1) => v==null||!isFinite(v) ? '—' : (v*100).toFixed(dg) + '%';
+const md = d => `${MONTH}/${d}(${DOW[dow(d)]})`;
+
+function sampleState(){
+  // 決定的な擬似乱数で再現性のあるサンプルを生成
+  let s = 20261128; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+  const days = {};
+  const base = [420000,265000,250000,270000,295000,455000,520000];
+  for(let d=1; d<=DAYS; d++){
+    if(d > 28){ days[key(d)] = {sales:null, guests:null, closed:false, memo:''}; continue; }
+    const w = dow(d);
+    const sales = Math.round(base[w] * (0.86 + rnd()*0.28) / 1000) * 1000;
+    const unit = 6200 + rnd()*1400;
+    days[key(d)] = {sales, guests: Math.round(sales/unit), closed:false, memo:''};
+  }
+  days[key(27)].memo = '団体予約 2件';
+  days[key(24)].memo = '雨天';
+  return {sample:true, target:10500000, days, comments:{}};
+}
+
+let state;
+function load(){
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ state = JSON.parse(raw); return; } }catch(e){}
+  state = sampleState();
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+
+let currentWeek = DEFAULT_WEEK;
+
+/* ---------- 計算 ---------- */
+function dailyTargets(){
+  const open = [];
+  for(let d=1; d<=DAYS; d++) if(!state.days[key(d)].closed) open.push(d);
+  const totalW = open.reduce((a,d)=>a+DOW_WEIGHT[dow(d)],0) || 1;
+  const t = {};
+  for(let d=1; d<=DAYS; d++) t[d] = state.days[key(d)].closed ? 0 : state.target * DOW_WEIGHT[dow(d)] / totalW;
+  return t;
+}
+const has = d => { const r = state.days[key(d)]; return r && r.sales!=null && r.sales!=='' && !isNaN(r.sales); };
+
+function weekStats(w, T){
+  let sales=0, guests=0, target=0, targetToDate=0, entered=0, open=0;
+  for(let d=w.from; d<=w.to; d++){
+    const r = state.days[key(d)];
+    target += T[d];
+    if(!r.closed) open++;
+    if(has(d)){ sales += +r.sales; guests += +(r.guests||0); targetToDate += T[d]; if(!r.closed) entered++; }
+  }
+  const complete = entered >= open;
+  return {...w, sales, guests, target, targetToDate, entered, open, complete,
+    rate: target ? sales/target : null,
+    rateToDate: targetToDate ? sales/targetToDate : null,
+    unit: guests ? sales/guests : null,
+    avg: entered ? sales/entered : null};
+}
+function lastEnteredDay(){ let L=0; for(let d=1; d<=DAYS; d++) if(has(d)) L=d; return L; }
+
+function grade(r){
+  if(r==null) return {g:'—', bg:'#f5f5f4', fg:'#78716c', t:'実績未入力です。'};
+  if(r>=1.10) return {g:'S', bg:'#1c1917', fg:'#fcd34d', t:'目標を大きく上回る好調な週。要因を分析し再現性を高めましょう。'};
+  if(r>=1.00) return {g:'A', bg:'var(--good-soft)', fg:'var(--good)', t:'週目標を達成。この水準の維持が月目標達成の鍵です。'};
+  if(r>=0.90) return {g:'B', bg:'var(--warn-soft)', fg:'var(--warn)', t:'目標にあと一歩。弱い曜日のテコ入れで十分に挽回可能です。'};
+  if(r>=0.80) return {g:'C', bg:'var(--bad-soft)', fg:'var(--bad)', t:'目標未達。客数・客単価のどちらが要因か切り分けが必要です。'};
+  return {g:'D', bg:'var(--bad)', fg:'#fff', t:'大幅未達。来週は具体的な集客施策の実行を優先してください。'};
+}
+function delta(cur, prev){
+  if(cur==null||prev==null||!prev) return '<span class="chip flat">前週比 —</span>';
+  const r = cur/prev - 1, cls = r>0.005?'up':(r<-0.005?'down':'flat'), ar = r>0.005?'▲':(r<-0.005?'▼':'±');
+  return `<span class="chip ${cls}">前週比 ${ar}${Math.abs(r*100).toFixed(1)}%</span>`;
+}
+
+/* ---------- 描画 ---------- */
+const charts = {};
+function drawChart(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
+Chart.defaults.font.family = "'Inter','Noto Sans JP',sans-serif";
+Chart.defaults.color = '#78716c';
+Chart.defaults.borderColor = '#efebe6';
+
+function render(){
+  const T = dailyTargets();
+  const W = WEEKS.map(w => weekStats(w, T));
+  const wi = WEEKS.findIndex(w => w.id===currentWeek);
+  const wk = W[wi], prev = wi>0 ? W[wi-1] : null;
+  const L = lastEnteredDay();
+
+  document.getElementById('sampleBanner').style.display = state.sample ? '' : 'none';
+  document.getElementById('hdrWeek').textContent = `${md(wk.from)}〜${md(wk.to)}`;
+  document.getElementById('hdrAsOf').textContent = L ? `${MONTH}/${L}` : '—';
+
+  // tabs
+  document.getElementById('weekTabs').innerHTML = W.map(w =>
+    `<button class="tab ${w.id===currentWeek?'active':''}" onclick="selectWeek('${w.id}')">${w.id.replace('W','第')}週 <span class="num">${MONTH}/${w.from}–${w.to}</span></button>`).join('');
+
+  // weekly header
+  document.getElementById('wkTitle').textContent = `${md(wk.from)}〜${md(wk.to)}` + (wk.complete ? '' : `（${wk.entered}/${wk.open}営業日 集計済）`);
+  const evalRate = wk.complete ? wk.rate : wk.rateToDate;
+  const g = grade(evalRate);
+  const ge = document.getElementById('wkGrade');
+  ge.textContent = g.g; ge.style.background = g.bg; ge.style.color = g.fg;
+  document.getElementById('wkRate').textContent = pct(evalRate);
+  document.getElementById('wkGradeText').textContent = (wk.complete||!wk.entered ? '' : '※集計済み日の目標に対する暫定評価。') + g.t;
+
+  const kpi = (label, val, sub) => `<div class="card p-4"><div class="label">${label}</div><div class="num text-2xl font-bold mt-1">${val}</div><div class="mt-2 text-xs" style="color:var(--sub)">${sub||''}</div></div>`;
+  document.getElementById('wkKpis').innerHTML = [
+    kpi('週売上', yen(wk.sales), delta(wk.sales, prev&&prev.sales)),
+    kpi('週目標', yen(wk.target), `差額 <span class="num font-semibold" style="color:${wk.sales-wk.target>=0?'var(--good)':'var(--bad)'}">${wk.sales-wk.target>=0?'+':''}${yen(wk.sales-wk.target).replace('¥-','-¥')}</span>`),
+    kpi('客数', wk.guests ? wk.guests.toLocaleString()+'名' : '—', delta(wk.guests, prev&&prev.guests)),
+    kpi('客単価', yen(wk.unit), delta(wk.unit, prev&&prev.unit)),
+    kpi('日平均売上', yen(wk.avg), delta(wk.avg, prev&&prev.avg)),
+    kpi('月目標に占める週売上', pct(wk.sales/state.target), `週目標の構成比 ${pct(wk.target/state.target)}`),
+  ].join('');
+
+  // week daily chart
+  const dl = [], ds = [], dt = [];
+  for(let d=wk.from; d<=wk.to; d++){ dl.push(md(d)); ds.push(has(d) ? +state.days[key(d)].sales : null); dt.push(Math.round(T[d])); }
+  drawChart('chWeekDaily', {
+    data:{labels:dl, datasets:[
+      {type:'bar', label:'売上', data:ds, backgroundColor:ds.map((v,i)=> v==null?'#e7e5e4':(v>=dt[i]?'#b4471f':'#e3a58a')), borderRadius:6, maxBarThickness:42, order:2},
+      {type:'line', label:'日別目標', data:dt, borderColor:'#292524', borderWidth:2, borderDash:[5,4], pointRadius:3, pointBackgroundColor:'#292524', tension:0, order:1},
+    ]},
+    options:{maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${yen(c.raw)}`}}},
+      scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}}}}
+  });
+
+  // highlights
+  const rows = [];
+  for(let d=wk.from; d<=wk.to; d++) if(has(d)) rows.push({d, s:+state.days[key(d)].sales, r:+state.days[key(d)].sales/T[d], memo:state.days[key(d)].memo});
+  let hl = '';
+  if(rows.length){
+    const best = rows.reduce((a,b)=>b.s>a.s?b:a), worst = rows.reduce((a,b)=>b.r<a.r?b:a);
+    const hit = rows.filter(r=>r.r>=1).length;
+    const wkday = rows.filter(r=>[1,2,3,4].includes(dow(r.d))), wkend = rows.filter(r=>[0,5,6].includes(dow(r.d)));
+    const sum = a=>a.reduce((x,y)=>x+y.s,0), tsum = a=>a.reduce((x,y)=>x+T[y.d],0);
+    const item = (title, body, color) => `<div class="flex gap-3"><div class="w-1 rounded-full" style="background:${color}"></div><div><div class="label">${title}</div><div class="font-semibold">${body}</div></div></div>`;
+    hl += item('最高売上日', `${md(best.d)} <span class="num">${yen(best.s)}</span>${best.memo?`<span class="text-xs font-normal" style="color:var(--sub)">（${best.memo}）</span>`:''}`, 'var(--ember)');
+    hl += item('目標比が最も低い日', `${md(worst.d)} <span class="num">${pct(worst.r)}</span>${worst.memo?`<span class="text-xs font-normal" style="color:var(--sub)">（${worst.memo}）</span>`:''}`, 'var(--bad)');
+    hl += item('日別目標クリア', `<span class="num">${hit} / ${rows.length}</span> 日`, 'var(--good)');
+    if(wkday.length) hl += item('平日（月〜木）達成率', `<span class="num">${pct(sum(wkday)/tsum(wkday))}</span>`, '#a8a29e');
+    if(wkend.length) hl += item('週末（金〜日）達成率', `<span class="num">${pct(sum(wkend)/tsum(wkend))}</span>`, 'var(--char)');
+  } else hl = '<p style="color:var(--sub)">この週の実績はまだ入力されていません。</p>';
+  document.getElementById('wkHighlights').innerHTML = hl;
+
+  // month
+  let cum=0, cumT=0, guests=0, entered=0, remainingT=0, remainingOpen=0;
+  for(let d=1; d<=DAYS; d++){
+    const r = state.days[key(d)];
+    if(has(d)){ cum += +r.sales; cumT += T[d]; guests += +(r.guests||0); if(!r.closed) entered++; }
+    else if(!r.closed){ remainingT += T[d]; remainingOpen++; }
+  }
+  const paceRate = cumT ? cum/cumT : null;
+  const forecast = cum + remainingT * (paceRate ?? 1);
+  const need = Math.max(0, state.target - cum);
+  document.getElementById('moActual').textContent = yen(cum);
+  document.getElementById('moTarget').textContent = yen(state.target);
+  document.getElementById('moRate').textContent = pct(cum/state.target);
+  document.getElementById('moBar').style.width = Math.min(100, cum/state.target*100) + '%';
+  document.getElementById('moPace').style.left = Math.min(100, cumT/state.target*100) + '%';
+  document.getElementById('moPaceTxt').textContent = `${yen(cumT)}・${pct(cumT/state.target)}`;
+  const gap = cum - cumT;
+  const gEl = document.getElementById('moPaceGap');
+  gEl.textContent = `ペース比 ${gap>=0?'+':'-'}${yen(Math.abs(gap))}（${pct(paceRate)}）`;
+  gEl.style.color = gap>=0 ? 'var(--good)' : 'var(--bad)';
+
+  const fcRate = forecast/state.target;
+  document.getElementById('moKpis').innerHTML = [
+    kpi('着地予測', yen(forecast), `月目標比 <span class="num font-semibold" style="color:${fcRate>=1?'var(--good)':'var(--bad)'}">${pct(fcRate)}</span>`),
+    kpi('目標まで残り', yen(need), need ? `残り${remainingOpen}営業日で 日販 <span class="num font-semibold">${yen(remainingOpen? need/remainingOpen : NaN)}</span> 必要` : '<span style="color:var(--good)" class="font-semibold">月目標達成済み</span>'),
+    kpi('月累計 客数 / 客単価', `${guests.toLocaleString()}名`, `客単価 <span class="num font-semibold">${yen(guests? cum/guests : NaN)}</span>`),
+    kpi('日平均売上', yen(entered? cum/entered : NaN), `集計 ${entered}営業日 / 全${entered+remainingOpen}営業日`),
+  ].join('');
+
+  // cumulative chart
+  const labels=[], aSeries=[], tSeries=[], fSeries=[];
+  let a=0, t=0, f=null;
+  for(let d=1; d<=DAYS; d++){
+    labels.push(`${d}`);
+    t += T[d]; tSeries.push(Math.round(t));
+    if(has(d)){ a += +state.days[key(d)].sales; aSeries.push(a); } else aSeries.push(null);
+    if(d===L){ f = a; fSeries.push(a); }
+    else if(d>L && L){ f += state.days[key(d)].closed ? 0 : T[d]*(paceRate??1); fSeries.push(Math.round(f)); }
+    else fSeries.push(null);
+  }
+  drawChart('chCum', {
+    type:'line',
+    data:{labels, datasets:[
+      {label:'累計実績', data:aSeries, borderColor:'#b4471f', backgroundColor:'rgba(180,71,31,.10)', fill:true, borderWidth:2.5, pointRadius:0, tension:.2},
+      {label:'目標ペース', data:tSeries, borderColor:'#292524', borderDash:[5,4], borderWidth:1.5, pointRadius:0},
+      {label:'着地予測', data:fSeries, borderColor:'#a16207', borderDash:[2,3], borderWidth:2, pointRadius:0},
+    ]},
+    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{legend:{position:'bottom', labels:{boxWidth:14, usePointStyle:true}}, tooltip:{callbacks:{title:i=>`${MONTH}/${i[0].label}`, label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`}}},
+      scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}, ticks:{maxTicksLimit:10}}}}
+  });
+
+  // weekly achievement chart
+  const wv = W.map(w => w.entered ? +(((w.complete? w.rate : w.rateToDate))*100).toFixed(1) : null);
+  drawChart('chWeeks', {
+    type:'bar',
+    data:{labels:W.map(w=>`${w.id.replace('W','第')}週`), datasets:[
+      {label:'達成率', data:wv, borderRadius:6, maxBarThickness:48,
+       backgroundColor:W.map((w,i)=> wv[i]==null?'#e7e5e4':(w.id===currentWeek?'#b4471f':(wv[i]>=100?'#6f8f72':'#d6b8a8')))},
+    ]},
+    options:{maintainAspectRatio:false,
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`達成率 ${c.raw}%` + (W[c.dataIndex].complete?'':'（暫定）')}}},
+      scales:{y:{beginAtZero:true, suggestedMax:120, ticks:{callback:v=>v+'%'}}, x:{grid:{display:false}}}},
+    plugins:[{id:'line100', afterDatasetsDraw(c){ const y=c.scales.y.getPixelForValue(100), {left,right}=c.chartArea, x=c.ctx;
+      x.save(); x.strokeStyle='#292524'; x.setLineDash([5,4]); x.beginPath(); x.moveTo(left,y); x.lineTo(right,y); x.stroke(); x.restore(); }}]
+  });
+
+  // weekly table
+  document.getElementById('weekTable').innerHTML = W.map((w,i) => {
+    const r = w.complete ? w.rate : w.rateToDate, gg = grade(w.entered ? r : null), p = i>0 ? W[i-1] : null;
+    const dd = (p && p.sales && w.complete && p.complete) ? (w.sales/p.sales-1) : null;
+    return `<tr class="${w.id===currentWeek?'hl':''}">
+      <td>${w.id.replace('W','第')}週</td><td>${MONTH}/${w.from}–${MONTH}/${w.to}</td>
+      <td>${w.entered?yen(w.sales):'—'}</td><td>${yen(w.target)}</td>
+      <td>${w.entered?pct(r):'—'}${w.entered&&!w.complete?'<span class="text-[10px]" style="color:var(--sub)"> 暫定</span>':''}</td>
+      <td><span class="chip" style="background:${gg.bg};color:${gg.fg}">${gg.g}</span></td>
+      <td>${w.guests?w.guests.toLocaleString():'—'}</td><td>${yen(w.unit)}</td><td>${yen(w.avg)}</td>
+      <td style="color:${dd==null?'':dd>=0?'var(--good)':'var(--bad)'}">${dd==null?'—':(dd>=0?'+':'')+(dd*100).toFixed(1)+'%'}</td></tr>`;
+  }).join('') + (() => {
+    const tot = W.reduce((a,w)=>({s:a.s+w.sales, g:a.g+w.guests}), {s:0,g:0});
+    return `<tr style="font-weight:700"><td>月計</td><td>${MONTH}/1–${MONTH}/${DAYS}</td><td>${yen(tot.s)}</td><td>${yen(state.target)}</td><td>${pct(tot.s/state.target)}</td><td></td><td>${tot.g.toLocaleString()}</td><td>${yen(tot.g?tot.s/tot.g:NaN)}</td><td>${yen(entered?tot.s/entered:NaN)}</td><td></td></tr>`;
+  })();
+
+  // comments
+  const c = state.comments[currentWeek] || {};
+  document.getElementById('cmWeek').textContent = `${md(wk.from)}〜${md(wk.to)}`;
+  document.getElementById('cmGood').value = c.good || '';
+  document.getElementById('cmIssue').value = c.issue || '';
+  document.getElementById('cmAction').value = c.action || '';
+
+  // day table (only rebuild when not editing)
+  if(!document.activeElement || !document.activeElement.closest('#dayTable')) buildDayTable(T);
+  else refreshDayDerived(T);
+  document.getElementById('setTarget').value = state.target;
+}
+
+function buildDayTable(T){
+  let html = '';
+  for(let d=1; d<=DAYS; d++){
+    const r = state.days[key(d)], w = WEEKS.find(w=>d>=w.from&&d<=w.to), wd = dow(d);
+    html += `<tr class="${w.id===currentWeek?'hl':''}" data-d="${d}">
+      <td class="${wd===0?'sun':wd===6?'sat':''}">${md(d)}</td>
+      <td>${w.id.replace('W','第')}</td>
+      <td><input type="checkbox" ${r.closed?'checked':''} onchange="setDay(${d},'closed',this.checked)"></td>
+      <td data-f="t">${r.closed?'—':yen(T[d])}</td>
+      <td><input class="cell" type="number" step="1000" min="0" value="${r.sales??''}" oninput="setDay(${d},'sales',this.value)"></td>
+      <td><input class="cell sm" type="number" step="1" min="0" value="${r.guests??''}" oninput="setDay(${d},'guests',this.value)"></td>
+      <td data-f="u">${has(d)&&r.guests?yen(r.sales/r.guests):'—'}</td>
+      <td data-f="r">${rateCell(d,T)}</td>
+      <td style="text-align:left"><input class="cell" style="width:160px;text-align:left;font-family:inherit" value="${(r.memo||'').replace(/"/g,'&quot;')}" oninput="setDay(${d},'memo',this.value)"></td>
+    </tr>`;
+  }
+  document.getElementById('dayTable').innerHTML = html;
+}
+function rateCell(d,T){
+  if(!has(d)||!T[d]) return '—';
+  const r = state.days[key(d)].sales / T[d];
+  return `<span style="color:${r>=1?'var(--good)':'var(--bad)'}">${pct(r)}</span>`;
+}
+function refreshDayDerived(T){
+  document.querySelectorAll('#dayTable tr').forEach(tr => {
+    const d = +tr.dataset.d, r = state.days[key(d)];
+    tr.querySelector('[data-f="t"]').textContent = r.closed?'—':yen(T[d]);
+    tr.querySelector('[data-f="u"]').textContent = has(d)&&r.guests?yen(r.sales/r.guests):'—';
+    tr.querySelector('[data-f="r"]').innerHTML = rateCell(d,T);
+  });
+}
+
+/* ---------- 操作 ---------- */
+let timer;
+function setDay(d, field, v){
+  const r = state.days[key(d)];
+  if(field==='sales'||field==='guests') r[field] = v==='' ? null : Math.max(0, +v);
+  else r[field] = v;
+  state.sample = false; save();
+  clearTimeout(timer); timer = setTimeout(render, field==='memo'?400:150);
+}
+function selectWeek(id){ currentWeek = id; render(); }
+document.getElementById('setTarget').addEventListener('change', e => {
+  const v = +e.target.value; if(v>0){ state.target = v; state.sample = false; save(); render(); }
+});
+['Good','Issue','Action'].forEach(k => document.getElementById('cm'+k).addEventListener('input', e => {
+  state.comments[currentWeek] = state.comments[currentWeek] || {};
+  state.comments[currentWeek][k.toLowerCase()] = e.target.value; save();
+}));
+function exportJSON(){
+  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `aburien_sales_${YEAR}-${MONTH}.json`; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
+}
+function importJSON(e){
+  const f = e.target.files[0]; if(!f) return;
+  f.text().then(t => {
+    try{ const s = JSON.parse(t); if(!s.days||!s.target) throw 0; state = s; state.comments = state.comments||{}; save(); render(); }
+    catch(_){ alert('読み込めない形式のファイルです。'); }
+  });
+  e.target.value = '';
+}
+function resetSample(){
+  if(!confirm('入力済みデータを消去してサンプルデータに戻しますか？')) return;
+  state = sampleState(); save(); render();
+}
+
+load();
+render();
+</script>
+</body>
+</html>
