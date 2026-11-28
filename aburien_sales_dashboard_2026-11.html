@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>炙縁｜売上報告ダッシュボード（2026年11月・週単位評価版）</title>
-<script src="https://cdn.tailwindcss.com"></script>
+<title>炙縁 売上報告ダッシュボード</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
@@ -13,30 +13,43 @@
   :root{
     --ink:#1c1917; --sub:#78716c; --line:#e7e5e4; --bg:#faf7f2; --card:#ffffff;
     --ember:#b4471f; --ember-soft:#fbeee7; --char:#292524; --gold:#a16207;
+    --chip:#f5f5f4; --track:#f0ebe5; --row:#f2efeb; --guide:#292524; --grid:#efebe6; --muted-bar:#e3a58a; --empty-bar:#e7e5e4; --ok-bar:#6f8f72; --low-bar:#d6b8a8;
+    color-scheme:light;
     --good:#15803d; --good-soft:#e8f5ec; --warn:#b45309; --warn-soft:#fdf3e2; --bad:#b91c1c; --bad-soft:#fdecec;
   }
+  @media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+    color-scheme:dark; --ink:#f5f0ea; --sub:#a8a29e; --line:#3a332e; --bg:#171310; --card:#221c18;
+    --ember:#e0703f; --ember-soft:#3a2219; --char:#5c4a3f; --chip:#2e2722; --track:#332b25; --row:#2c2520; --guide:#e7e1da; --grid:#2f2823;
+    --muted-bar:#8a4d33; --empty-bar:#3a332e; --ok-bar:#7fa583; --low-bar:#6e5144;
+    --good:#4ade80; --good-soft:#163222; --warn:#fbbf24; --warn-soft:#3a2c12; --bad:#f87171; --bad-soft:#3b1a1a; } }
+  :root[data-theme="dark"]{
+    color-scheme:dark; --ink:#f5f0ea; --sub:#a8a29e; --line:#3a332e; --bg:#171310; --card:#221c18;
+    --ember:#e0703f; --ember-soft:#3a2219; --char:#5c4a3f; --chip:#2e2722; --track:#332b25; --row:#2c2520; --guide:#e7e1da; --grid:#2f2823;
+    --muted-bar:#8a4d33; --empty-bar:#3a332e; --ok-bar:#7fa583; --low-bar:#6e5144;
+    --good:#4ade80; --good-soft:#163222; --warn:#fbbf24; --warn-soft:#3a2c12; --bad:#f87171; --bad-soft:#3b1a1a; }
+  input,textarea{background:var(--card);color:var(--ink);}
   body{font-family:'Noto Sans JP','Inter',sans-serif;background:var(--bg);color:var(--ink);}
   .num{font-family:'Inter','Noto Sans JP',sans-serif;font-variant-numeric:tabular-nums;}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;}
   .label{font-size:12px;color:var(--sub);font-weight:500;letter-spacing:.02em;}
   .chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;}
-  .up{color:var(--good);background:var(--good-soft);} .down{color:var(--bad);background:var(--bad-soft);} .flat{color:var(--sub);background:#f5f5f4;}
-  .bar{height:8px;border-radius:999px;background:#f0ebe5;overflow:hidden;position:relative;}
+  .up{color:var(--good);background:var(--good-soft);} .down{color:var(--bad);background:var(--bad-soft);} .flat{color:var(--sub);background:var(--chip);}
+  .bar{height:8px;border-radius:999px;background:var(--track);overflow:hidden;position:relative;}
   .bar>span{display:block;height:100%;border-radius:999px;background:var(--ember);}
-  .bar>i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--char);}
+  .bar>i{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--guide);}
   .grade{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font:900 34px 'Inter',sans-serif;}
-  .tab{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:#fff;}
+  .tab{padding:6px 12px;border-radius:999px;font-size:13px;font-weight:600;color:var(--sub);border:1px solid var(--line);background:var(--card);}
   .tab.active{background:var(--char);color:#fff;border-color:var(--char);}
   table.data th{font-size:12px;color:var(--sub);font-weight:600;text-align:right;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;}
   table.data th:first-child,table.data td:first-child{text-align:left;}
-  table.data td{padding:7px 10px;border-bottom:1px solid #f2efeb;text-align:right;white-space:nowrap;font-size:14px;}
+  table.data td{padding:7px 10px;border-bottom:1px solid var(--row);text-align:right;white-space:nowrap;font-size:14px;}
   table.data tr.hl td{background:var(--ember-soft);font-weight:600;}
   input.cell{width:110px;text-align:right;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;}
   input.cell.sm{width:70px;}
   input.cell:focus,textarea:focus,input.set:focus{outline:2px solid var(--ember);outline-offset:0;border-color:transparent;}
   textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px;line-height:1.6;resize:vertical;min-height:84px;}
-  .btn{font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;}
-  .btn:hover{background:#f5f5f4;}
+  .btn{font-size:13px;font-weight:600;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);}
+  .btn:hover{background:var(--chip);}
   .btn.primary{background:var(--ember);color:#fff;border-color:var(--ember);}
   .sat{color:#1d4ed8;} .sun{color:var(--bad);}
   @media print{
@@ -62,12 +75,10 @@
     </div>
     <div class="flex flex-wrap gap-2 no-print">
       <label class="btn cursor-pointer">POS CSV取込<input type="file" accept=".csv" class="hidden" onchange="importCSV(event)"></label>
-      <button class="btn" onclick="exportJSON()">データ書き出し</button>
-      <label class="btn cursor-pointer">データ読み込み<input type="file" accept=".json" class="hidden" onchange="importJSON(event)"></label>
-      <button class="btn" onclick="resetSample()">CSV取込時に戻す</button>
-      <button class="btn primary" onclick="window.print()">印刷 / PDF</button>
+      <button class="btn" id="resetBtn" onclick="resetSample()">CSV取込時に戻す</button>
     </div>
   </header>
+  <div id="notice" class="rounded-xl px-4 py-3 text-sm font-semibold" style="background:var(--good-soft);color:var(--good)" hidden></div>
 
   <div id="sampleBanner" class="rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-2" style="background:var(--warn-soft);color:var(--warn)">
     <strong>月目標は仮置き：</strong>POSに予算が未設定（予算設定金額0）のため、前月実績（税抜 <span class="num" id="bannerRef"></span>）を月目標として仮に設定しています。週評価・達成率はこの目標に対する値です。正式な目標は下の「月目標」欄で変更してください。
@@ -279,12 +290,12 @@ function weekStats(w, T){
 function lastEnteredDay(){ let L=0; for(let d=1; d<=DAYS; d++) if(has(d)) L=d; return L; }
 
 function grade(r){
-  if(r==null) return {g:'—', bg:'#f5f5f4', fg:'#78716c', t:'実績未入力です。'};
+  if(r==null) return {g:'—', bg:'var(--chip)', fg:'var(--sub)', t:'実績未入力です。'};
   if(r>=1.10) return {g:'S', bg:'#1c1917', fg:'#fcd34d', t:'目標を大きく上回る好調な週。要因を分析し再現性を高めましょう。'};
   if(r>=1.00) return {g:'A', bg:'var(--good-soft)', fg:'var(--good)', t:'週目標を達成。この水準の維持が月目標達成の鍵です。'};
   if(r>=0.90) return {g:'B', bg:'var(--warn-soft)', fg:'var(--warn)', t:'目標にあと一歩。弱い曜日のテコ入れで十分に挽回可能です。'};
   if(r>=0.80) return {g:'C', bg:'var(--bad-soft)', fg:'var(--bad)', t:'目標未達。客数・客単価のどちらが要因か切り分けが必要です。'};
-  return {g:'D', bg:'var(--bad)', fg:'#fff', t:'大幅未達。来週は具体的な集客施策の実行を優先してください。'};
+  return {g:'D', bg:'var(--bad)', fg:'var(--card)', t:'大幅未達。来週は具体的な集客施策の実行を優先してください。'};
 }
 function delta(cur, prev){
   if(cur==null||prev==null||!prev) return '<span class="chip flat">前週比 —</span>';
@@ -296,10 +307,15 @@ function delta(cur, prev){
 const charts = {};
 function drawChart(id, cfg){ if(charts[id]) charts[id].destroy(); charts[id] = new Chart(document.getElementById(id), cfg); }
 Chart.defaults.font.family = "'Inter','Noto Sans JP',sans-serif";
-Chart.defaults.color = '#78716c';
-Chart.defaults.borderColor = '#efebe6';
+const cv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let C = {};
+function refreshColors(){
+  C = {sub:cv('--sub'), grid:cv('--grid'), guide:cv('--guide'), ember:cv('--ember'), muted:cv('--muted-bar'), empty:cv('--empty-bar'), ok:cv('--ok-bar'), low:cv('--low-bar'), gold:cv('--gold'), soft:cv('--ember-soft')};
+  Chart.defaults.color = C.sub; Chart.defaults.borderColor = C.grid;
+}
 
 function render(){
+  refreshColors();
   const T = dailyTargets();
   const W = WEEKS.map(w => weekStats(w, T));
   const wi = WEEKS.findIndex(w => w.id===currentWeek);
@@ -339,8 +355,8 @@ function render(){
   for(let d=wk.from; d<=wk.to; d++){ dl.push(md(d)); ds.push(has(d) ? +state.days[key(d)].sales : null); dt.push(Math.round(T[d])); }
   drawChart('chWeekDaily', {
     data:{labels:dl, datasets:[
-      {type:'bar', label:'売上', data:ds, backgroundColor:ds.map((v,i)=> v==null?'#e7e5e4':(v>=dt[i]?'#b4471f':'#e3a58a')), borderRadius:6, maxBarThickness:42, order:2},
-      {type:'line', label:'日別目標', data:dt, borderColor:'#292524', borderWidth:2, borderDash:[5,4], pointRadius:3, pointBackgroundColor:'#292524', tension:0, order:1},
+      {type:'bar', label:'売上', data:ds, backgroundColor:ds.map((v,i)=> v==null?C.empty:(v>=dt[i]?C.ember:C.muted)), borderRadius:6, maxBarThickness:42, order:2},
+      {type:'line', label:'日別目標', data:dt, borderColor:C.guide, borderWidth:2, borderDash:[5,4], pointRadius:3, pointBackgroundColor:C.guide, tension:0, order:1},
     ]},
     options:{maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${yen(c.raw)}`}}},
       scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}}}}
@@ -409,8 +425,8 @@ function render(){
   drawChart('chCum', {
     type:'line',
     data:{labels, datasets:[
-      {label:'累計実績', data:aSeries, borderColor:'#b4471f', backgroundColor:'rgba(180,71,31,.10)', fill:true, borderWidth:2.5, pointRadius:0, tension:.2},
-      {label:'目標ペース', data:tSeries, borderColor:'#292524', borderDash:[5,4], borderWidth:1.5, pointRadius:0},
+      {label:'累計実績', data:aSeries, borderColor:C.ember, backgroundColor:C.soft, fill:true, borderWidth:2.5, pointRadius:0, tension:.2},
+      {label:'目標ペース', data:tSeries, borderColor:C.guide, borderDash:[5,4], borderWidth:1.5, pointRadius:0},
       {label:'着地予測', data:fSeries, borderColor:'#a16207', borderDash:[2,3], borderWidth:2, pointRadius:0},
     ]},
     options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
@@ -424,13 +440,13 @@ function render(){
     type:'bar',
     data:{labels:W.map(w=>`${w.id.replace('W','第')}週`), datasets:[
       {label:'達成率', data:wv, borderRadius:6, maxBarThickness:48,
-       backgroundColor:W.map((w,i)=> wv[i]==null?'#e7e5e4':(w.id===currentWeek?'#b4471f':(wv[i]>=100?'#6f8f72':'#d6b8a8')))},
+       backgroundColor:W.map((w,i)=> wv[i]==null?C.empty:(w.id===currentWeek?C.ember:(wv[i]>=100?C.ok:C.low)))},
     ]},
     options:{maintainAspectRatio:false,
       plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`達成率 ${c.raw}%` + (W[c.dataIndex].complete?'':'（暫定）')}}},
       scales:{y:{beginAtZero:true, suggestedMax:120, ticks:{callback:v=>v+'%'}}, x:{grid:{display:false}}}},
     plugins:[{id:'line100', afterDatasetsDraw(c){ const y=c.scales.y.getPixelForValue(100), {left,right}=c.chartArea, x=c.ctx;
-      x.save(); x.strokeStyle='#292524'; x.setLineDash([5,4]); x.beginPath(); x.moveTo(left,y); x.lineTo(right,y); x.stroke(); x.restore(); }}]
+      x.save(); x.strokeStyle=C.guide; x.setLineDash([5,4]); x.beginPath(); x.moveTo(left,y); x.lineTo(right,y); x.stroke(); x.restore(); }}]
   });
 
   // weekly table
@@ -511,7 +527,7 @@ function importCSV(e){
     if(!text.includes('日付')) text = new TextDecoder('shift_jis').decode(buf);
     const lines = text.split(/\r?\n/).map(l=>l.split(','));
     const h = lines[0].map(x=>x.trim()), iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
-    if(iD<0||iS<0){ alert('「日付」「純売上(税抜)」列が見つかりません。'); return; }
+    if(iD<0||iS<0){ notify('「日付」「純売上(税抜)」列が見つかりません。', true); return; }
     const vals = {};
     lines.slice(1).forEach(c => {
       const m = (c[iD]||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
@@ -529,30 +545,32 @@ function importCSV(e){
     const row = name => lines.find(c=>c[iD]===name);
     const pm = row('前月実績'), py = row('前年実績');
     if(pm) state.ref.prevMonth = +pm[iS]; if(py) state.ref.prevYear = +py[iS];
-    save(); render(); alert(`${MONTH}/1〜${MONTH}/${last} の${n}日分を取り込みました。`);
+    save(); render(); notify(`${MONTH}/1〜${MONTH}/${last} の${n}日分を取り込みました。`);
   });
   e.target.value = '';
 }
-function exportJSON(){
-  const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `aburien_sales_${YEAR}-${MONTH}.json`; a.click();
-  setTimeout(()=>URL.revokeObjectURL(a.href), 1000);
-}
-function importJSON(e){
-  const f = e.target.files[0]; if(!f) return;
-  f.text().then(t => {
-    try{ const s = JSON.parse(t); if(!s.days||!s.target) throw 0; state = s; state.comments = state.comments||{}; save(); render(); }
-    catch(_){ alert('読み込めない形式のファイルです。'); }
-  });
-  e.target.value = '';
+let resetArmed = null;
+function notify(msg, err){
+  const n = document.getElementById('notice');
+  n.textContent = msg; n.style.background = err ? 'var(--bad-soft)' : 'var(--good-soft)'; n.style.color = err ? 'var(--bad)' : 'var(--good)';
+  n.hidden = false; clearTimeout(n._t); n._t = setTimeout(()=>{ n.hidden = true; }, 5000);
 }
 function resetSample(){
-  if(!confirm('編集内容を消去して、添付CSV（11/1〜28）の取込直後の状態に戻しますか？')) return;
+  const b = document.getElementById('resetBtn');
+  if(!resetArmed){
+    b.textContent = 'もう一度押すとリセット'; b.style.color = 'var(--bad)';
+    resetArmed = setTimeout(()=>{ resetArmed = null; b.textContent = 'CSV取込時に戻す'; b.style.color = ''; }, 4000);
+    return;
+  }
+  clearTimeout(resetArmed); resetArmed = null; b.textContent = 'CSV取込時に戻す'; b.style.color = '';
+  notify('添付CSV（11/1〜28）の取込直後の状態に戻しました。');
   state = csvState(); save(); render();
 }
 
 load();
 render();
+try{ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render); }catch(e){}
+new MutationObserver(render).observe(document.documentElement, {attributes:true, attributeFilter:['data-theme']});
 </script>
 </body>
 </html>
