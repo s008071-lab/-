@@ -61,15 +61,16 @@
       </div>
     </div>
     <div class="flex flex-wrap gap-2 no-print">
+      <label class="btn cursor-pointer">POS CSV取込<input type="file" accept=".csv" class="hidden" onchange="importCSV(event)"></label>
       <button class="btn" onclick="exportJSON()">データ書き出し</button>
       <label class="btn cursor-pointer">データ読み込み<input type="file" accept=".json" class="hidden" onchange="importJSON(event)"></label>
-      <button class="btn" onclick="resetSample()">サンプルに戻す</button>
+      <button class="btn" onclick="resetSample()">CSV取込時に戻す</button>
       <button class="btn primary" onclick="window.print()">印刷 / PDF</button>
     </div>
   </header>
 
   <div id="sampleBanner" class="rounded-xl px-4 py-3 text-sm flex flex-wrap items-center gap-2" style="background:var(--warn-soft);color:var(--warn)">
-    <strong>サンプルデータ表示中：</strong>数値は仮のものです。下の「日別実績入力」で実績に置き換えると、すべての指標・評価・グラフが自動で再計算されます（入力内容はこのブラウザに保存）。
+    <strong>月目標は仮置き：</strong>POSに予算が未設定（予算設定金額0）のため、前月実績（税抜 <span class="num" id="bannerRef"></span>）を月目標として仮に設定しています。週評価・達成率はこの目標に対する値です。正式な目標は下の「月目標」欄で変更してください。
   </div>
 
   <!-- Week selector -->
@@ -133,7 +134,7 @@
         <span id="moPaceGap" class="num font-semibold"></span>
       </div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="moKpis"></div>
+    <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="moKpis"></div>
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -180,13 +181,17 @@
     <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
       <div>
         <h3 class="font-bold">日別実績入力</h3>
-        <p class="text-xs" style="color:var(--sub)">売上は税抜で入力。空欄の日は未集計として扱います。「休」にチェックした日は目標配分から除外されます。</p>
+        <p class="text-xs" style="color:var(--sub)">売上は税抜（POSの純売上(税抜)）。空欄の日は未集計として扱います。「休」にチェックした日は目標配分から除外されます。</p>
       </div>
       <div class="flex flex-wrap items-center gap-3 no-print">
-        <label class="text-sm flex items-center gap-2">月目標（円）
+        <label class="text-sm flex items-center gap-2">月目標（円・税抜）
           <input id="setTarget" class="set cell" style="width:140px" type="number" step="10000">
         </label>
       </div>
+    </div>
+    <div class="flex flex-wrap items-center gap-2 mb-4 no-print text-sm">
+      <span class="label mr-1">曜日係数（日別目標の配分比）</span>
+      <span id="weightInputs" class="flex flex-wrap gap-2"></span>
     </div>
     <div class="overflow-x-auto">
       <table class="data w-full num">
@@ -197,15 +202,14 @@
   </section>
 
   <footer class="text-xs pb-6" style="color:var(--sub)">
-    日別目標は月目標を曜日係数（日1.20／月0.80／火0.80／水0.85／木0.90／金1.25／土1.40）で営業日に按分して算出。着地予測＝累計実績＋残り営業日の日別目標×これまでの目標達成率。
+    データ出典：POS日別売上CSV（2026年11月、11/1〜11/28）。売上0の日は休業扱い、11/29(日)は定休日と想定。POSの客数は1日1件として記録されている日が大半で実数と判断できないため取り込んでいません（客数が分かる日は手入力してください）。日別目標は月目標を曜日係数で営業日に按分して算出。着地予測＝累計実績＋残り営業日の日別目標×これまでの目標達成率。
   </footer>
 </div>
 
 <script>
 const YEAR = 2026, MONTH = 11, DAYS = 30;
-const STORE_KEY = 'aburien-sales-2026-11-v1';
+const STORE_KEY = 'aburien-sales-2026-11-v2';
 const DOW = ['日','月','火','水','木','金','土'];
-const DOW_WEIGHT = [1.20,0.80,0.80,0.85,0.90,1.25,1.40];
 // 日曜始まりの週区分
 const WEEKS = [
   {id:'W1', from:1,  to:7},
@@ -223,27 +227,35 @@ const man = v => v==null||isNaN(v) ? '—' : (v/10000).toLocaleString('ja-JP',{m
 const pct = (v,dg=1) => v==null||!isFinite(v) ? '—' : (v*100).toFixed(dg) + '%';
 const md = d => `${MONTH}/${d}(${DOW[dow(d)]})`;
 
-function sampleState(){
-  // 決定的な擬似乱数で再現性のあるサンプルを生成
-  let s = 20261128; const rnd = () => (s = (s*16807) % 2147483647) / 2147483647;
+// POS日別売上CSV（2026_11.csv）より：純売上(税抜)。売上0の日は休業扱い。
+const CSV_SALES = {1:0,2:73455,3:0,4:80437,5:76000,6:87128,7:39982,8:0,9:56819,10:62237,11:74455,12:80455,13:50273,14:0,15:0,16:77637,17:76637,18:70264,19:79455,20:57910,21:29873,22:0,23:0,24:0,25:272092,26:85637,27:79691,28:28582};
+const CSV_LAST_DAY = 28;
+const CSV_REF = {prevMonth:2255934, prevYear:2796611}; // POS集計の前月実績・前年実績（税抜）
+const DEFAULT_WEIGHTS = [1.00,1.00,1.00,1.00,1.00,0.95,0.45]; // 11月実績の曜日別平均から設定（土曜は約4割強）
+
+function csvState(){
   const days = {};
-  const base = [420000,265000,250000,270000,295000,455000,520000];
   for(let d=1; d<=DAYS; d++){
-    if(d > 28){ days[key(d)] = {sales:null, guests:null, closed:false, memo:''}; continue; }
-    const w = dow(d);
-    const sales = Math.round(base[w] * (0.86 + rnd()*0.28) / 1000) * 1000;
-    const unit = 6200 + rnd()*1400;
-    days[key(d)] = {sales, guests: Math.round(sales/unit), closed:false, memo:''};
+    const v = CSV_SALES[d];
+    if(d > CSV_LAST_DAY) days[key(d)] = {sales:null, guests:null, closed: dow(d)===0, memo:''};
+    else if(!v) days[key(d)] = {sales:null, guests:null, closed:true, memo:''};
+    else days[key(d)] = {sales:v, guests:null, closed:false, memo:''};
   }
-  days[key(27)].memo = '団体予約 2件';
-  days[key(24)].memo = '雨天';
-  return {sample:true, target:10500000, days, comments:{}};
+  days[key(3)].memo = '文化の日';
+  days[key(23)].memo = '勤労感謝の日';
+  days[key(14)].memo = '売上0（休業扱い）';
+  days[key(24)].memo = '売上0（休業扱い）';
+  days[key(25)].memo = 'POS：取引3件・客数20名';
+  return {sample:false, provisionalTarget:true, target:CSV_REF.prevMonth, weights:[...DEFAULT_WEIGHTS], ref:{...CSV_REF}, days, comments:{}};
 }
 
 let state;
 function load(){
-  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ state = JSON.parse(raw); return; } }catch(e){}
-  state = sampleState();
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ state = JSON.parse(raw); } }catch(e){}
+  if(!state) state = csvState();
+  state.weights = state.weights || [...DEFAULT_WEIGHTS];
+  state.ref = state.ref || {};
+  state.comments = state.comments || {};
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
 
@@ -253,9 +265,9 @@ let currentWeek = DEFAULT_WEEK;
 function dailyTargets(){
   const open = [];
   for(let d=1; d<=DAYS; d++) if(!state.days[key(d)].closed) open.push(d);
-  const totalW = open.reduce((a,d)=>a+DOW_WEIGHT[dow(d)],0) || 1;
+  const totalW = open.reduce((a,d)=>a+state.weights[dow(d)],0) || 1;
   const t = {};
-  for(let d=1; d<=DAYS; d++) t[d] = state.days[key(d)].closed ? 0 : state.target * DOW_WEIGHT[dow(d)] / totalW;
+  for(let d=1; d<=DAYS; d++) t[d] = state.days[key(d)].closed ? 0 : state.target * state.weights[dow(d)] / totalW;
   return t;
 }
 const has = d => { const r = state.days[key(d)]; return r && r.sales!=null && r.sales!=='' && !isNaN(r.sales); };
@@ -305,7 +317,8 @@ function render(){
   const wk = W[wi], prev = wi>0 ? W[wi-1] : null;
   const L = lastEnteredDay();
 
-  document.getElementById('sampleBanner').style.display = state.sample ? '' : 'none';
+  document.getElementById('sampleBanner').style.display = state.provisionalTarget ? '' : 'none';
+  document.getElementById('bannerRef').textContent = yen(state.ref.prevMonth);
   document.getElementById('hdrWeek').textContent = `${md(wk.from)}〜${md(wk.to)}`;
   document.getElementById('hdrAsOf').textContent = L ? `${MONTH}/${L}` : '—';
 
@@ -387,8 +400,10 @@ function render(){
   document.getElementById('moKpis').innerHTML = [
     kpi('着地予測', yen(forecast), `月目標比 <span class="num font-semibold" style="color:${fcRate>=1?'var(--good)':'var(--bad)'}">${pct(fcRate)}</span>`),
     kpi('目標まで残り', yen(need), need ? `残り${remainingOpen}営業日で 日販 <span class="num font-semibold">${yen(remainingOpen? need/remainingOpen : NaN)}</span> 必要` : '<span style="color:var(--good)" class="font-semibold">月目標達成済み</span>'),
-    kpi('月累計 客数 / 客単価', `${guests.toLocaleString()}名`, `客単価 <span class="num font-semibold">${yen(guests? cum/guests : NaN)}</span>`),
+    kpi('月累計 客数 / 客単価', guests ? `${guests.toLocaleString()}名` : '—', `客単価 <span class="num font-semibold">${yen(guests? cum/guests : NaN)}</span>`),
     kpi('日平均売上', yen(entered? cum/entered : NaN), `集計 ${entered}営業日 / 全${entered+remainingOpen}営業日`),
+    kpi('前月実績比（着地予測）', state.ref.prevMonth ? pct(forecast/state.ref.prevMonth) : '—', `前月実績 ${yen(state.ref.prevMonth)}｜累計時点 ${state.ref.prevMonth?pct(cum/state.ref.prevMonth):'—'}`),
+    kpi('前年実績比（着地予測）', state.ref.prevYear ? pct(forecast/state.ref.prevYear) : '—', `前年実績 ${yen(state.ref.prevYear)}｜累計時点 ${state.ref.prevYear?pct(cum/state.ref.prevYear):'—'}`),
   ].join('');
 
   // cumulative chart
@@ -432,7 +447,7 @@ function render(){
   // weekly table
   document.getElementById('weekTable').innerHTML = W.map((w,i) => {
     const r = w.complete ? w.rate : w.rateToDate, gg = grade(w.entered ? r : null), p = i>0 ? W[i-1] : null;
-    const dd = (p && p.sales && w.complete && p.complete) ? (w.sales/p.sales-1) : null;
+    const dd = (p && p.sales && w.entered && w.complete && p.complete) ? (w.sales/p.sales-1) : null;
     return `<tr class="${w.id===currentWeek?'hl':''}">
       <td>${w.id.replace('W','第')}週</td><td>${MONTH}/${w.from}–${MONTH}/${w.to}</td>
       <td>${w.entered?yen(w.sales):'—'}</td><td>${yen(w.target)}</td>
@@ -442,7 +457,7 @@ function render(){
       <td style="color:${dd==null?'':dd>=0?'var(--good)':'var(--bad)'}">${dd==null?'—':(dd>=0?'+':'')+(dd*100).toFixed(1)+'%'}</td></tr>`;
   }).join('') + (() => {
     const tot = W.reduce((a,w)=>({s:a.s+w.sales, g:a.g+w.guests}), {s:0,g:0});
-    return `<tr style="font-weight:700"><td>月計</td><td>${MONTH}/1–${MONTH}/${DAYS}</td><td>${yen(tot.s)}</td><td>${yen(state.target)}</td><td>${pct(tot.s/state.target)}</td><td></td><td>${tot.g.toLocaleString()}</td><td>${yen(tot.g?tot.s/tot.g:NaN)}</td><td>${yen(entered?tot.s/entered:NaN)}</td><td></td></tr>`;
+    return `<tr style="font-weight:700"><td>月計</td><td>${MONTH}/1–${MONTH}/${DAYS}</td><td>${yen(tot.s)}</td><td>${yen(state.target)}</td><td>${pct(tot.s/state.target)}</td><td></td><td>${tot.g?tot.g.toLocaleString():'—'}</td><td>${yen(tot.g?tot.s/tot.g:NaN)}</td><td>${yen(entered?tot.s/entered:NaN)}</td><td></td></tr>`;
   })();
 
   // comments
@@ -456,6 +471,8 @@ function render(){
   if(!document.activeElement || !document.activeElement.closest('#dayTable')) buildDayTable(T);
   else refreshDayDerived(T);
   document.getElementById('setTarget').value = state.target;
+  if(!document.activeElement || !document.activeElement.closest('#weightInputs'))
+    document.getElementById('weightInputs').innerHTML = DOW.map((n,i)=>`<label class="flex items-center gap-1">${n}<input class="cell sm" style="width:58px" type="number" step="0.05" min="0" value="${state.weights[i]}" onchange="setWeight(${i},this.value)"></label>`).join('');
 }
 
 function buildDayTable(T){
@@ -501,12 +518,43 @@ function setDay(d, field, v){
 }
 function selectWeek(id){ currentWeek = id; render(); }
 document.getElementById('setTarget').addEventListener('change', e => {
-  const v = +e.target.value; if(v>0){ state.target = v; state.sample = false; save(); render(); }
+  const v = +e.target.value; if(v>0){ state.target = v; state.provisionalTarget = false; save(); render(); }
 });
 ['Good','Issue','Action'].forEach(k => document.getElementById('cm'+k).addEventListener('input', e => {
   state.comments[currentWeek] = state.comments[currentWeek] || {};
   state.comments[currentWeek][k.toLowerCase()] = e.target.value; save();
 }));
+function setWeight(i, v){ v = +v; if(v>=0){ state.weights[i] = v; save(); render(); } }
+// POS日別売上CSV（Shift-JIS、列「日付」「純売上(税抜)」）を取り込み
+function importCSV(e){
+  const f = e.target.files[0]; if(!f) return;
+  f.arrayBuffer().then(buf => {
+    let text = new TextDecoder('utf-8').decode(buf);
+    if(!text.includes('日付')) text = new TextDecoder('shift_jis').decode(buf);
+    const lines = text.split(/\r?\n/).map(l=>l.split(','));
+    const h = lines[0].map(x=>x.trim()), iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
+    if(iD<0||iS<0){ alert('「日付」「純売上(税抜)」列が見つかりません。'); return; }
+    const vals = {};
+    lines.slice(1).forEach(c => {
+      const m = (c[iD]||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+      if(m && +m[1]===YEAR && +m[2]===MONTH) vals[+m[3]] = +c[iS] || 0;
+    });
+    // 最後に売上がある日までの0円日＝休業、それ以降の0円日＝未集計（日曜のみ定休日と想定）
+    const last = Math.max(0, ...Object.keys(vals).filter(d=>vals[d]>0).map(Number));
+    let n = 0;
+    Object.keys(vals).map(Number).forEach(d => {
+      const v = vals[d], r = state.days[key(d)];
+      if(v>0){ r.sales = v; r.closed = false; n++; }
+      else if(d<last){ r.sales = null; r.closed = true; n++; }
+      else { r.sales = null; r.closed = dow(d)===0; }
+    });
+    const row = name => lines.find(c=>c[iD]===name);
+    const pm = row('前月実績'), py = row('前年実績');
+    if(pm) state.ref.prevMonth = +pm[iS]; if(py) state.ref.prevYear = +py[iS];
+    save(); render(); alert(`${MONTH}/1〜${MONTH}/${last} の${n}日分を取り込みました。`);
+  });
+  e.target.value = '';
+}
 function exportJSON(){
   const blob = new Blob([JSON.stringify(state,null,2)], {type:'application/json'});
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `aburien_sales_${YEAR}-${MONTH}.json`; a.click();
@@ -521,8 +569,8 @@ function importJSON(e){
   e.target.value = '';
 }
 function resetSample(){
-  if(!confirm('入力済みデータを消去してサンプルデータに戻しますか？')) return;
-  state = sampleState(); save(); render();
+  if(!confirm('編集内容を消去して、添付CSV（11/1〜28）の取込直後の状態に戻しますか？')) return;
+  state = csvState(); save(); render();
 }
 
 load();
