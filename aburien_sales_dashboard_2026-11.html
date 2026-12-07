@@ -63,22 +63,19 @@
 
   <!-- Header -->
   <header class="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
-    <div>
-      <div class="flex items-center gap-3">
-        <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-black text-xl" style="background:var(--char)">炙</div>
-        <div>
-          <h1 class="text-2xl md:text-3xl font-black tracking-tight">炙縁 売上報告ダッシュボード</h1>
-          <p class="text-sm" style="color:var(--sub)">週単位評価版｜<span id="hdrWeek"></span> 週報 ＆ 2026年11月 途中経過（<span id="hdrAsOf"></span>時点）</p>
-        </div>
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl flex items-center justify-center text-white font-black text-xl" style="background:var(--char)">炙</div>
+      <div>
+        <h1 class="text-2xl md:text-3xl font-black tracking-tight">炙縁 売上報告ダッシュボード</h1>
+        <p class="text-sm" style="color:var(--sub)">週単位評価版｜<span id="hdrWeek"></span> 週報 ＆ <span id="hdrMonth"></span>（<span id="hdrAsOf"></span>までのデータ）</p>
       </div>
     </div>
     <div class="flex flex-wrap gap-2 no-print">
       <label class="btn cursor-pointer">POS CSV取込<input type="file" accept=".csv" class="hidden" onchange="importCSV(event)"></label>
-      <button class="btn" id="resetBtn" onclick="resetSample()">CSV取込時に戻す</button>
+      <button class="btn" id="resetBtn" onclick="resetData()">取込データに戻す</button>
     </div>
   </header>
-  <div id="notice" class="rounded-xl px-4 py-3 text-sm font-semibold" style="background:var(--good-soft);color:var(--good)" hidden></div>
-
+  <div id="notice" class="rounded-xl px-4 py-3 text-sm font-semibold" hidden></div>
 
   <!-- Week selector -->
   <div class="flex flex-wrap items-center gap-2 no-print">
@@ -100,12 +97,11 @@
     </div>
   </section>
 
-  <!-- Week charts -->
   <section class="grid grid-cols-1 lg:grid-cols-5 gap-4">
     <div class="card p-5 lg:col-span-3">
       <div class="flex items-baseline justify-between mb-2">
         <h3 class="font-bold">日別売上</h3>
-        <span class="label">点線：11月の日平均</span>
+        <span class="label" id="wkRefLabel"></span>
       </div>
       <div style="position:relative;height:280px"><canvas id="chWeekDaily"></canvas></div>
     </div>
@@ -115,16 +111,19 @@
     </div>
   </section>
 
-  <!-- Month progress -->
+  <!-- Month -->
   <section>
-    <h2 class="text-lg font-bold mb-3">② 11月 途中経過</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <h2 class="text-lg font-bold">② <span id="moTitle"></span></h2>
+      <div id="monthTabs" class="flex flex-wrap gap-2 no-print"></div>
+    </div>
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="moKpis"></div>
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
     <div class="card p-5">
       <div class="flex items-baseline justify-between mb-2">
-        <h3 class="font-bold">累計売上の推移</h3>
+        <h3 class="font-bold"><span id="cumTitle"></span> 累計売上の推移</h3>
         <span class="label">実績 / 着地予測</span>
       </div>
       <div style="position:relative;height:280px"><canvas id="chCum"></canvas></div>
@@ -138,22 +137,20 @@
     </div>
   </section>
 
-  <!-- Weekly table -->
   <section class="card p-5">
     <h3 class="font-bold mb-3">週別サマリー</h3>
     <div class="overflow-x-auto">
       <table class="data w-full num">
-        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上</th><th>日平均</th><th>客数</th><th>客単価</th><th>前週比</th><th>月構成比</th></tr></thead>
+        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上</th><th>日平均</th><th>前週比</th><th>前月同期比</th><th>前年同期比</th></tr></thead>
         <tbody id="weekTable"></tbody>
       </table>
     </div>
   </section>
 
-  <!-- Data entry -->
   <section class="card p-5">
     <div class="mb-4">
-      <h3 class="font-bold">日別実績入力</h3>
-      <p class="text-xs" style="color:var(--sub)">売上は税抜（POSの純売上(税抜)）。空欄の日は未集計として扱います。「休」にチェックした日は営業日数から除外されます。</p>
+      <h3 class="font-bold">日別実績入力（<span id="dayTitle"></span>）</h3>
+      <p class="text-xs" style="color:var(--sub)">売上は税抜（POSの純売上(税抜)）。空欄の日は未集計として扱います。「休」にチェックした日は営業日数から除外されます。表示月は②の月タブで切り替えます。</p>
     </div>
     <div class="overflow-x-auto">
       <table class="data w-full num">
@@ -164,87 +161,107 @@
   </section>
 
   <footer class="text-xs pb-6" style="color:var(--sub)">
-    データ出典：POS日別売上CSV（2026年11月、11/1〜11/28）。売上0の日は休業扱い、11/29(日)は定休日と想定。POSの客数は1日1件として記録されている日が大半で実数と判断できないため取り込んでいません（客数が分かる日は手入力してください）。月平均比＝その日（週）の売上÷11月の営業日平均。着地予測＝累計実績＋残り営業日数×11月の営業日平均。
+    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）。売上0の日は休業扱い、まだ来ていない日曜は定休日と想定。POSの客数は1日1件で記録されている日が大半で実数と判断できないため取り込んでいません。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較です。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
   </footer>
 </div>
 
 <script>
-const YEAR = 2026, MONTH = 11, DAYS = 30;
-const STORE_KEY = 'aburien-sales-2026-11-v3';
 const DOW = ['日','月','火','水','木','金','土'];
-// 日曜始まりの週区分
-const WEEKS = [
-  {id:'W1', from:1,  to:7},
-  {id:'W2', from:8,  to:14},
-  {id:'W3', from:15, to:21},
-  {id:'W4', from:22, to:28},
-  {id:'W5', from:29, to:30},
-];
-const DEFAULT_WEEK = 'W4';
+const MONTHS = [{y:2026, m:11}, {y:2026, m:12}];
+const STORE_KEY = 'aburien-sales-v4';
+const DEFAULT_WEEK = '2026-11-29';
+const DEFAULT_MONTH = 0; // 11月
 
-const key = d => `${YEAR}-${String(MONTH).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
-const dow = d => new Date(YEAR, MONTH-1, d).getDay();
+const pad = n => String(n).padStart(2,'0');
+const iso = dt => `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
+const dt = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const addDays = (s, n) => { const x = dt(s); x.setDate(x.getDate()+n); return iso(x); };
+const dow = s => dt(s).getDay();
+const md = s => { const x = dt(s); return `${x.getMonth()+1}/${x.getDate()}(${DOW[x.getDay()]})`; };
+const mdShort = s => { const x = dt(s); return `${x.getMonth()+1}/${x.getDate()}`; };
+const monthDays = ({y,m}) => { const n = new Date(y, m, 0).getDate(); return Array.from({length:n}, (_,i)=>`${y}-${pad(m)}-${pad(i+1)}`); };
+const ALL_DAYS = MONTHS.flatMap(monthDays);
+const FIRST = ALL_DAYS[0], LASTDAY = ALL_DAYS[ALL_DAYS.length-1];
 const yen = v => v==null||isNaN(v) ? '—' : (v<0?'-':'') + '¥' + Math.abs(Math.round(v)).toLocaleString('ja-JP');
 const pct = (v,dg=1) => v==null||!isFinite(v) ? '—' : (v*100).toFixed(dg) + '%';
-const md = d => `${MONTH}/${d}(${DOW[dow(d)]})`;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-// POS日別売上CSV（2026_11.csv）より：純売上(税抜)。売上0の日は休業扱い。
-const CSV_SALES = {1:0,2:73455,3:0,4:80437,5:76000,6:87128,7:39982,8:0,9:56819,10:62237,11:74455,12:80455,13:50273,14:0,15:0,16:77637,17:76637,18:70264,19:79455,20:57910,21:29873,22:0,23:0,24:0,25:272092,26:85637,27:79691,28:28582};
-const CSV_LAST_DAY = 28;
-const CSV_REF = {prevMonth:2255934, prevYear:2796611}; // POS集計の前月実績・前年実績（税抜）
+// POS日別売上CSVより：純売上(税抜)。0の日は休業扱い。
+const CSV_SALES = {
+  '2026-11-01':0,'2026-11-02':73455,'2026-11-03':0,'2026-11-04':80437,'2026-11-05':76000,'2026-11-06':87128,'2026-11-07':39982,
+  '2026-11-08':0,'2026-11-09':56819,'2026-11-10':62237,'2026-11-11':74455,'2026-11-12':80455,'2026-11-13':50273,'2026-11-14':0,
+  '2026-11-15':0,'2026-11-16':77637,'2026-11-17':76637,'2026-11-18':70264,'2026-11-19':79455,'2026-11-20':57910,'2026-11-21':29873,
+  '2026-11-22':0,'2026-11-23':0,'2026-11-24':0,'2026-11-25':272092,'2026-11-26':85637,'2026-11-27':79691,'2026-11-28':28582,
+  '2026-11-29':0,'2026-11-30':61910,
+  '2026-12-01':74091,'2026-12-02':85819,'2026-12-03':85364,'2026-12-04':176731,'2026-12-05':123950
+};
+const CSV_MEMO = {
+  '2026-11-03':'文化の日','2026-11-23':'勤労感謝の日','2026-11-14':'売上0（休業扱い）','2026-11-24':'売上0（休業扱い）',
+  '2026-11-25':'POS：取引3件・客数20名','2026-12-04':'POS：取引7件・客数7名','2026-12-05':'POS：取引9件・客数19名'
+};
+// POS CSVの前月実績・前年実績（税抜）。期間はCSVの取込範囲。
+const CSV_REFS = [
+  {from:'2026-11-01', to:'2026-11-28', prevMonth:2255934, prevYear:2796611},
+  {from:'2026-11-29', to:'2026-12-05', prevMonth:425621, prevYear:749530},
+];
 
-function csvState(){
+function freshState(){
+  const last = Object.keys(CSV_SALES).filter(k=>CSV_SALES[k]>0).sort().pop();
   const days = {};
-  for(let d=1; d<=DAYS; d++){
-    const v = CSV_SALES[d];
-    if(d > CSV_LAST_DAY) days[key(d)] = {sales:null, guests:null, closed: dow(d)===0, memo:''};
-    else if(!v) days[key(d)] = {sales:null, guests:null, closed:true, memo:''};
-    else days[key(d)] = {sales:v, guests:null, closed:false, memo:''};
-  }
-  days[key(3)].memo = '文化の日';
-  days[key(23)].memo = '勤労感謝の日';
-  days[key(14)].memo = '売上0（休業扱い）';
-  days[key(24)].memo = '売上0（休業扱い）';
-  days[key(25)].memo = 'POS：取引3件・客数20名';
-  return {ref:{...CSV_REF}, days};
+  ALL_DAYS.forEach(k => {
+    const v = CSV_SALES[k];
+    if(v>0) days[k] = {sales:v, guests:null, closed:false, memo:''};
+    else if(k<=last) days[k] = {sales:null, guests:null, closed:true, memo:''};
+    else days[k] = {sales:null, guests:null, closed:dow(k)===0, memo:''};
+    if(CSV_MEMO[k]) days[k].memo = CSV_MEMO[k];
+  });
+  return {days, refs: CSV_REFS.map(r=>({...r}))};
 }
 
 let state;
 function load(){
-  try{ const raw = localStorage.getItem(STORE_KEY); if(raw){ state = JSON.parse(raw); } }catch(e){}
-  if(!state || !state.days) state = csvState();
-  state.ref = state.ref || {};
+  try{ const raw = localStorage.getItem(STORE_KEY); if(raw) state = JSON.parse(raw); }catch(e){}
+  if(!state || !state.days) state = freshState();
+  ALL_DAYS.forEach(k => { if(!state.days[k]) state.days[k] = {sales:null, guests:null, closed:dow(k)===0, memo:''}; });
+  state.refs = state.refs || [];
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
 
-let currentWeek = DEFAULT_WEEK;
-
 /* ---------- 計算 ---------- */
-const has = d => { const r = state.days[key(d)]; return r && r.sales!=null && r.sales!=='' && !isNaN(r.sales); };
-const sales = d => +state.days[key(d)].sales;
+const has = k => { const r = state.days[k]; return r && r.sales!=null && r.sales!=='' && !isNaN(r.sales); };
+const sales = k => +state.days[k].sales;
+const lastData = () => ALL_DAYS.filter(has).pop() || null;
 
-function weekStats(w){
-  let s=0, guests=0, entered=0, open=0;
-  for(let d=w.from; d<=w.to; d++){
-    const r = state.days[key(d)];
-    if(!r.closed) open++;
-    if(has(d)){ s += +r.sales; guests += +(r.guests||0); entered++; }
+// 日曜始まりの週。データのある最終週まで。
+function buildWeeks(){
+  const L = lastData() || FIRST;
+  let s = addDays(FIRST, -dow(FIRST));
+  const out = [];
+  while(s <= L){
+    const days = Array.from({length:7}, (_,i)=>addDays(s,i)).filter(k=>k>=FIRST && k<=LASTDAY);
+    out.push({id:s, from:days[0], to:days[days.length-1], days});
+    s = addDays(s, 7);
   }
-  return {...w, sales:s, guests, entered, open, complete: entered >= open,
-    unit: guests ? s/guests : null, avg: entered ? s/entered : null};
+  return out;
 }
-function monthStats(){
-  let cum=0, guests=0, entered=0, remainingOpen=0, L=0;
-  for(let d=1; d<=DAYS; d++){
-    const r = state.days[key(d)];
-    if(has(d)){ cum += +r.sales; guests += +(r.guests||0); entered++; L=d; }
-    else if(!r.closed) remainingOpen++;
-  }
-  const avg = entered ? cum/entered : null;
-  return {cum, guests, entered, remainingOpen, L, avg, forecast: cum + remainingOpen*(avg||0)};
+function rangeStats(days){
+  let total=0, guests=0, entered=0, open=0;
+  days.forEach(k => { const r = state.days[k]; if(!r.closed) open++; if(has(k)){ total += sales(k); guests += +(r.guests||0); entered++; } });
+  return {sales:total, guests, entered, open, complete: entered>=open, avg: entered ? total/entered : null, unit: guests ? total/guests : null};
 }
-function delta(cur, prev, label='前週比'){
+const refFor = (from, to) => state.refs.find(r => r.from===from && r.to===to) || null;
+function monthStats(mi){
+  const days = monthDays(MONTHS[mi]);
+  const s = rangeStats(days);
+  const L = days.filter(has).pop() || null;
+  const remainingOpen = days.filter(k => !has(k) && !state.days[k].closed && (!L || k>L)).length;
+  // 月初から始まるPOS比較値（最も新しい期間）を採用し、同じ期間の売上と比べる
+  const r = state.refs.filter(x => x.from===days[0] && (!L || x.to<=L)).sort((a,b)=>a.to<b.to?1:-1)[0] || null;
+  const ref = r ? {...r, cur: rangeStats(days.filter(k=>k<=r.to)).sales} : null;
+  return {...s, days, L, remainingOpen, ref, forecast: s.sales + remainingOpen*(s.avg||0), done: remainingOpen===0 && !!L};
+}
+const monthIndexOf = k => MONTHS.findIndex(({y,m}) => k.startsWith(`${y}-${pad(m)}`));
+function delta(cur, prev, label){
   if(cur==null||prev==null||!prev) return `<span class="chip flat">${label} —</span>`;
   const r = cur/prev - 1, cls = r>0.005?'up':(r<-0.005?'down':'flat'), ar = r>0.005?'▲':(r<-0.005?'▼':'±');
   return `<span class="chip ${cls}">${label} ${ar}${Math.abs(r*100).toFixed(1)}%</span>`;
@@ -261,103 +278,118 @@ function refreshColors(){
   Chart.defaults.color = C.sub; Chart.defaults.borderColor = C.grid;
 }
 const kpi = (label, val, sub) => `<div class="card p-4"><div class="label">${label}</div><div class="num text-2xl font-bold mt-1">${val}</div><div class="mt-2 text-xs" style="color:var(--sub)">${sub||''}</div></div>`;
-const wname = w => w.id.replace('W','第') + '週';
+const wlabel = w => `${mdShort(w.from)}〜${mdShort(w.to)}`;
+const ratioTxt = (cur, ref) => ref ? pct(cur/ref) : '—';
+
+let currentWeek = DEFAULT_WEEK, currentMonth = DEFAULT_MONTH;
 
 function render(){
   refreshColors();
-  const W = WEEKS.map(weekStats);
-  const M = monthStats();
-  const wi = WEEKS.findIndex(w => w.id===currentWeek);
-  const wk = W[wi], prev = wi>0 ? W[wi-1] : null;
+  const WEEKS = buildWeeks();
+  if(!WEEKS.find(w=>w.id===currentWeek)) currentWeek = WEEKS[WEEKS.length-1].id;
+  const W = WEEKS.map(w => ({...w, ...rangeStats(w.days), ref: null}));
+  W.forEach(w => { const L = w.days.filter(has).pop(); w.ref = L ? refFor(w.from, L) : null; });
+  const wi = W.findIndex(w => w.id===currentWeek), wk = W[wi], prev = wi>0 ? W[wi-1] : null;
+  const M = monthStats(currentMonth), mo = MONTHS[currentMonth];
+  const refMi = monthIndexOf(wk.from), RM = monthStats(refMi), refAvg = RM.avg;
+  const L = lastData();
 
   document.getElementById('hdrWeek').textContent = `${md(wk.from)}〜${md(wk.to)}`;
-  document.getElementById('hdrAsOf').textContent = M.L ? `${MONTH}/${M.L}` : '—';
+  document.getElementById('hdrMonth').textContent = `${mo.m}月${M.done ? ' 月次結果（確定）' : ' 途中経過'}`;
+  document.getElementById('hdrAsOf').textContent = L ? md(L) : '—';
 
   document.getElementById('weekTabs').innerHTML = W.map(w =>
-    `<button class="tab ${w.id===currentWeek?'active':''}" onclick="selectWeek('${w.id}')">${wname(w)} <span class="num">${MONTH}/${w.from}–${w.to}</span></button>`).join('');
+    `<button class="tab ${w.id===currentWeek?'active':''}" onclick="selectWeek('${w.id}')"><span class="num">${wlabel(w)}</span></button>`).join('');
 
   // weekly hero
   document.getElementById('wkTitle').textContent = `${md(wk.from)}〜${md(wk.to)}` + (wk.complete ? '' : `（${wk.entered}/${wk.open}営業日 集計済）`);
   document.getElementById('wkSales').textContent = wk.entered ? yen(wk.sales) : '—';
-  const avgRatio = wk.avg!=null && M.avg ? wk.avg/M.avg : null;
-  document.getElementById('wkChips').innerHTML = delta(wk.sales, prev&&prev.entered ? prev.sales : null) +
-    (avgRatio==null ? '' : `<span class="chip ${avgRatio>=1?'up':'down'}">日平均 月平均比 ${pct(avgRatio,0)}</span>`);
+  const avgRatio = wk.avg!=null && refAvg ? wk.avg/refAvg : null;
+  const refName = `${MONTHS[refMi].m}月の日平均`;
+  document.getElementById('wkChips').innerHTML = delta(wk.sales, prev&&prev.entered ? prev.sales : null, '前週比') +
+    (wk.ref ? delta(wk.sales, wk.ref.prevYear, '前年同期比') : '') +
+    (avgRatio==null ? '' : `<span class="chip ${avgRatio>=1?'up':'down'}">日平均 ${refName}比 ${pct(avgRatio,0)}</span>`);
   let summary = '実績はまだ入力されていません。';
   if(wk.entered){
     const dir = prev&&prev.entered ? (wk.sales>=prev.sales ? `前週を${yen(wk.sales-prev.sales)}上回り` : `前週を${yen(prev.sales-wk.sales)}下回り`) : '';
-    summary = `${wk.entered}営業日で${yen(wk.sales)}。${dir ? dir + '、' : ''}日平均は11月平均（${yen(M.avg)}）の${pct(avgRatio,0)}です。`;
+    summary = `${wk.entered}営業日で${yen(wk.sales)}。${dir ? dir + '、' : ''}日平均は${refName}（${yen(refAvg)}）の${pct(avgRatio,0)}です。`;
   }
   document.getElementById('wkSummary').textContent = summary;
 
   document.getElementById('wkKpis').innerHTML = [
-    kpi('前週差額', prev&&prev.entered&&wk.entered ? `<span style="color:${wk.sales>=prev.sales?'var(--good)':'var(--bad)'}">${wk.sales>=prev.sales?'+':''}${yen(wk.sales-prev.sales)}</span>` : '—', prev ? `前週（${wname(prev)}）${yen(prev.sales)}` : '前週データなし'),
-    kpi('日平均売上', yen(wk.avg), delta(wk.avg, prev&&prev.avg)),
-    kpi('営業日数', `${wk.open}日`, `休業 ${wk.to-wk.from+1-wk.open}日｜集計済 ${wk.entered}日`),
-    kpi('客数', wk.guests ? wk.guests.toLocaleString()+'名' : '—', delta(wk.guests||null, prev&&prev.guests||null)),
-    kpi('客単価', yen(wk.unit), delta(wk.unit, prev&&prev.unit)),
-    kpi('月累計に占める割合', M.cum ? pct(wk.sales/M.cum) : '—', `11月累計 ${yen(M.cum)}`),
+    kpi('前週差額', prev&&prev.entered&&wk.entered ? `<span style="color:${wk.sales>=prev.sales?'var(--good)':'var(--bad)'}">${wk.sales>=prev.sales?'+':''}${yen(wk.sales-prev.sales)}</span>` : '—', prev ? `前週（${wlabel(prev)}）${yen(prev.sales)}` : '前週データなし'),
+    kpi('日平均売上', yen(wk.avg), delta(wk.avg, prev&&prev.avg, '前週比')),
+    kpi('営業日数', `${wk.open}日`, `休業 ${wk.days.length-wk.open}日｜集計済 ${wk.entered}日`),
+    kpi('前月同期比', wk.ref ? ratioTxt(wk.sales, wk.ref.prevMonth) : '—', wk.ref ? `前月同期実績 ${yen(wk.ref.prevMonth)}（POS）` : 'この期間のPOS比較値なし'),
+    kpi('前年同期比', wk.ref ? ratioTxt(wk.sales, wk.ref.prevYear) : '—', wk.ref ? `前年同期実績 ${yen(wk.ref.prevYear)}（POS）` : 'この期間のPOS比較値なし'),
+    kpi('最高売上日', (() => { const b = wk.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = wk.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) : ''; })()),
   ].join('');
 
   // week daily chart
-  const dl = [], ds = [], da = [];
-  for(let d=wk.from; d<=wk.to; d++){ dl.push(md(d)); ds.push(has(d) ? sales(d) : null); da.push(M.avg ? Math.round(M.avg) : null); }
+  document.getElementById('wkRefLabel').textContent = `点線：${refName}`;
+  const ds = wk.days.map(k => has(k) ? sales(k) : null);
   drawChart('chWeekDaily', {
-    data:{labels:dl, datasets:[
-      {type:'bar', label:'売上', data:ds, backgroundColor:ds.map(v=> v==null?C.empty:(M.avg && v>=M.avg?C.ember:C.muted)), borderRadius:6, maxBarThickness:42, order:2},
-      {type:'line', label:'11月の日平均', data:da, borderColor:C.guide, borderWidth:1.5, borderDash:[5,4], pointRadius:0, order:1},
+    data:{labels:wk.days.map(md), datasets:[
+      {type:'bar', label:'売上', data:ds, backgroundColor:ds.map(v=> v==null?C.empty:(refAvg && v>=refAvg?C.ember:C.muted)), borderRadius:6, maxBarThickness:42, order:2},
+      {type:'line', label:refName, data:wk.days.map(()=>refAvg?Math.round(refAvg):null), borderColor:C.guide, borderWidth:1.5, borderDash:[5,4], pointRadius:0, order:1},
     ]},
     options:{maintainAspectRatio:false, plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${yen(c.raw)}`}}},
       scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}}}}
   });
 
   // highlights
-  const rows = [];
-  for(let d=wk.from; d<=wk.to; d++) if(has(d)) rows.push({d, s:sales(d), memo:state.days[key(d)].memo});
+  const rows = wk.days.filter(has).map(k => ({k, s:sales(k), memo:state.days[k].memo}));
   let hl = '';
   if(rows.length){
     const best = rows.reduce((a,b)=>b.s>a.s?b:a), worst = rows.reduce((a,b)=>b.s<a.s?b:a);
-    const above = M.avg ? rows.filter(r=>r.s>=M.avg).length : 0;
-    const wkday = rows.filter(r=>[1,2,3,4].includes(dow(r.d))), wkend = rows.filter(r=>[0,5,6].includes(dow(r.d)));
+    const above = refAvg ? rows.filter(r=>r.s>=refAvg).length : 0;
+    const wkday = rows.filter(r=>[1,2,3,4].includes(dow(r.k))), wkend = rows.filter(r=>[0,5,6].includes(dow(r.k)));
     const avgOf = a => a.reduce((x,y)=>x+y.s,0)/a.length;
     const memo = m => m ? `<span class="text-xs font-normal" style="color:var(--sub)">（${esc(m)}）</span>` : '';
     const item = (title, body, color) => `<div class="flex gap-3"><div class="w-1 rounded-full" style="background:${color}"></div><div><div class="label">${title}</div><div class="font-semibold">${body}</div></div></div>`;
-    hl += item('最高売上日', `${md(best.d)} <span class="num">${yen(best.s)}</span>${memo(best.memo)}`, 'var(--ember)');
-    if(rows.length>1) hl += item('最低売上日', `${md(worst.d)} <span class="num">${yen(worst.s)}</span>${memo(worst.memo)}`, 'var(--bad)');
-    hl += item('11月の日平均を上回った日', `<span class="num">${above} / ${rows.length}</span> 日`, 'var(--good)');
+    hl += item('最高売上日', `${md(best.k)} <span class="num">${yen(best.s)}</span>${memo(best.memo)}`, 'var(--ember)');
+    if(rows.length>1) hl += item('最低売上日', `${md(worst.k)} <span class="num">${yen(worst.s)}</span>${memo(worst.memo)}`, 'var(--bad)');
+    hl += item(`${refName}を上回った日`, `<span class="num">${above} / ${rows.length}</span> 日`, 'var(--good)');
     if(wkday.length) hl += item('平日（月〜木）日平均', `<span class="num">${yen(avgOf(wkday))}</span>`, '#a8a29e');
     if(wkend.length) hl += item('週末（金〜日）日平均', `<span class="num">${yen(avgOf(wkend))}</span>`, 'var(--char)');
   } else hl = '<p style="color:var(--sub)">この週の実績はまだ入力されていません。</p>';
   document.getElementById('wkHighlights').innerHTML = hl;
 
-  // month KPIs
-  const ref = state.ref;
+  // month
+  document.getElementById('monthTabs').innerHTML = MONTHS.map((x,i) => {
+    const s = monthStats(i);
+    return `<button class="tab ${i===currentMonth?'active':''}" onclick="selectMonth(${i})">${x.m}月${s.done?'（確定）':s.L?'（途中）':''}</button>`;
+  }).join('');
+  document.getElementById('moTitle').textContent = `${mo.m}月 ${M.done ? '月次結果（確定）' : '途中経過'}`;
+  const ref = M.ref, period = M.L ? `${mo.m}/1〜${mdShort(M.L)}` : '—';
+  const refPeriod = ref ? `${mo.m}/1〜${mdShort(ref.to)}` : '';
   document.getElementById('moKpis').innerHTML = [
-    kpi('月累計売上', yen(M.cum), `${MONTH}/1〜${MONTH}/${M.L||'—'}｜${M.entered}営業日`),
-    kpi('着地予測', yen(M.forecast), `残り${M.remainingOpen}営業日 × 日平均 ${yen(M.avg)}`),
-    kpi('日平均売上', yen(M.avg), `集計 ${M.entered}営業日 / 全${M.entered+M.remainingOpen}営業日`),
-    kpi('前月実績比（着地予測）', ref.prevMonth ? pct(M.forecast/ref.prevMonth) : '—', `前月実績 ${yen(ref.prevMonth)}｜累計時点 ${ref.prevMonth?pct(M.cum/ref.prevMonth):'—'}`),
-    kpi('前年実績比（着地予測）', ref.prevYear ? pct(M.forecast/ref.prevYear) : '—', `前年実績 ${yen(ref.prevYear)}｜累計時点 ${ref.prevYear?pct(M.cum/ref.prevYear):'—'}`),
-    kpi('月累計 客数 / 客単価', M.guests ? `${M.guests.toLocaleString()}名` : '—', `客単価 <span class="num font-semibold">${yen(M.guests? M.cum/M.guests : NaN)}</span>`),
+    kpi(M.done ? '月合計売上（確定）' : '月累計売上', yen(M.sales), `${period}｜${M.entered}営業日`),
+    M.done ? kpi('営業日数', `${M.open}日`, `休業 ${M.days.length-M.open}日`)
+           : kpi('着地予測（参考）', yen(M.forecast), `残り${M.remainingOpen}営業日 × 日平均 ${yen(M.avg)}（日曜定休と仮定）`),
+    kpi('日平均売上', yen(M.avg), `集計 ${M.entered}営業日 / 全${M.open}営業日`),
+    kpi('前月同期比', ref&&ref.prevMonth ? pct(ref.cur/ref.prevMonth) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前月同期 ${yen(ref.prevMonth)}（POS）` : '月初からのPOS比較値なし'),
+    kpi('前年同期比', ref&&ref.prevYear ? pct(ref.cur/ref.prevYear) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前年同期 ${yen(ref.prevYear)}（POS）` : '月初からのPOS比較値なし'),
+    kpi('月の最高売上日', (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) + (state.days[b].memo ? `（${esc(state.days[b].memo)}）` : '') : ''; })()),
   ].join('');
 
-  // cumulative chart
-  const labels=[], aSeries=[], fSeries=[];
-  let a=0, f=null;
-  for(let d=1; d<=DAYS; d++){
-    labels.push(`${d}`);
-    if(has(d)){ a += sales(d); aSeries.push(a); } else aSeries.push(d<=M.L ? a : null);
-    if(d===M.L){ f = a; fSeries.push(a); }
-    else if(d>M.L && M.L){ f += state.days[key(d)].closed ? 0 : (M.avg||0); fSeries.push(Math.round(f)); }
-    else fSeries.push(null);
-  }
+  // cumulative chart (selected month)
+  document.getElementById('cumTitle').textContent = `${mo.m}月`;
+  const aS=[], fS=[]; let a=0, f=null;
+  M.days.forEach(k => {
+    if(has(k)){ a += sales(k); aS.push(a); } else aS.push(M.L && k<=M.L ? a : null);
+    if(k===M.L){ f = a; fS.push(a); }
+    else if(M.L && k>M.L){ f += state.days[k].closed ? 0 : (M.avg||0); fS.push(Math.round(f)); }
+    else fS.push(null);
+  });
   drawChart('chCum', {
     type:'line',
-    data:{labels, datasets:[
-      {label:'累計実績', data:aSeries, borderColor:C.ember, backgroundColor:C.soft, fill:true, borderWidth:2.5, pointRadius:0, tension:.2},
-      {label:'着地予測', data:fSeries, borderColor:C.gold, borderDash:[2,3], borderWidth:2, pointRadius:0},
+    data:{labels:M.days.map(k=>String(dt(k).getDate())), datasets:[
+      {label:'累計実績', data:aS, borderColor:C.ember, backgroundColor:C.soft, fill:true, borderWidth:2.5, pointRadius:0, tension:.2},
+      {label:'着地予測', data:fS, borderColor:C.gold, borderDash:[2,3], borderWidth:2, pointRadius:0},
     ]},
     options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
-      plugins:{legend:{position:'bottom', labels:{boxWidth:14, usePointStyle:true}}, tooltip:{callbacks:{title:i=>`${MONTH}/${i[0].label}`, label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`}}},
+      plugins:{legend:{position:'bottom', labels:{boxWidth:14, usePointStyle:true}}, tooltip:{callbacks:{title:i=>`${mo.m}/${i[0].label}`, label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`}}},
       scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}, ticks:{maxTicksLimit:10}}}}
   });
 
@@ -365,7 +397,7 @@ function render(){
   const wv = W.map(w => w.entered ? w.sales : null);
   drawChart('chWeeks', {
     type:'bar',
-    data:{labels:W.map(wname), datasets:[
+    data:{labels:W.map(wlabel), datasets:[
       {label:'週売上', data:wv, borderRadius:6, maxBarThickness:48,
        backgroundColor:W.map((w,i)=> wv[i]==null?C.empty:(w.id===currentWeek?C.ember:C.low))},
     ]},
@@ -373,93 +405,99 @@ function render(){
       plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>`週売上 ${yen(c.raw)}（日平均 ${yen(W[c.dataIndex].avg)}）`}}},
       scales:{y:{beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{grid:{display:false}}}},
     plugins:[{id:'avgLabels', afterDatasetsDraw(c){ const x=c.ctx; x.save(); x.fillStyle=C.sub; x.font="600 11px Inter,'Noto Sans JP',sans-serif"; x.textAlign='center';
-      c.getDatasetMeta(0).data.forEach((b,i)=>{ if(W[i].avg!=null) x.fillText('日平均 '+yen(W[i].avg), b.x, b.y-6); }); x.restore(); }}]
+      c.getDatasetMeta(0).data.forEach((b,i)=>{ if(W[i].avg!=null) x.fillText(yen(W[i].avg), b.x, b.y-6); }); x.restore(); }}]
   });
 
   // weekly table
   document.getElementById('weekTable').innerHTML = W.map((w,i) => {
     const p = i>0 ? W[i-1] : null;
     const dd = (p && p.sales && w.entered && w.complete && p.complete) ? (w.sales/p.sales-1) : null;
+    const col = v => v==null ? '' : v>=1 ? 'var(--good)' : 'var(--bad)';
+    const rm = w.ref ? w.sales/w.ref.prevMonth : null, ry = w.ref ? w.sales/w.ref.prevYear : null;
     return `<tr class="${w.id===currentWeek?'hl':''}">
-      <td>${wname(w)}</td><td>${MONTH}/${w.from}–${MONTH}/${w.to}</td><td>${w.open}日</td>
+      <td>${i+1}</td><td>${md(w.from)}–${md(w.to)}</td><td>${w.open}日</td>
       <td>${w.entered?yen(w.sales):'—'}</td><td>${yen(w.avg)}</td>
-      <td>${w.guests?w.guests.toLocaleString():'—'}</td><td>${yen(w.unit)}</td>
       <td style="color:${dd==null?'':dd>=0?'var(--good)':'var(--bad)'}">${dd==null?'—':(dd>=0?'+':'')+(dd*100).toFixed(1)+'%'}</td>
-      <td>${w.entered&&M.cum?pct(w.sales/M.cum):'—'}</td></tr>`;
-  }).join('') +
-    `<tr style="font-weight:700"><td>月計</td><td>${MONTH}/1–${MONTH}/${DAYS}</td><td>${W.reduce((a,w)=>a+w.open,0)}日</td><td>${yen(M.cum)}</td><td>${yen(M.avg)}</td><td>${M.guests?M.guests.toLocaleString():'—'}</td><td>${yen(M.guests?M.cum/M.guests:NaN)}</td><td></td><td>${M.cum?'100.0%':'—'}</td></tr>`;
+      <td style="color:${col(rm)}">${pct(rm)}</td><td style="color:${col(ry)}">${pct(ry)}</td></tr>`;
+  }).join('');
 
+  document.getElementById('dayTitle').textContent = `${mo.y}年${mo.m}月`;
   if(!document.activeElement || !document.activeElement.closest('#dayTable')) buildDayTable(M);
   else refreshDayDerived(M);
 }
 
-function ratioCell(d, M){
-  if(!has(d)||!M.avg) return '—';
-  const r = sales(d)/M.avg;
+function ratioCell(k, M){
+  if(!has(k)||!M.avg) return '—';
+  const r = sales(k)/M.avg;
   return `<span style="color:${r>=1?'var(--good)':'var(--bad)'}">${pct(r,0)}</span>`;
 }
 function buildDayTable(M){
-  let html = '';
-  for(let d=1; d<=DAYS; d++){
-    const r = state.days[key(d)], w = WEEKS.find(w=>d>=w.from&&d<=w.to), wd = dow(d);
-    html += `<tr class="${w.id===currentWeek?'hl':''}" data-d="${d}">
-      <td class="${wd===0?'sun':wd===6?'sat':''}">${md(d)}</td>
-      <td>${w.id.replace('W','第')}</td>
-      <td><input type="checkbox" ${r.closed?'checked':''} onchange="setDay(${d},'closed',this.checked)"></td>
-      <td><input class="cell" type="number" step="1000" min="0" value="${r.sales??''}" oninput="setDay(${d},'sales',this.value)"></td>
-      <td><input class="cell sm" type="number" step="1" min="0" value="${r.guests??''}" oninput="setDay(${d},'guests',this.value)"></td>
-      <td data-f="u">${has(d)&&r.guests?yen(r.sales/r.guests):'—'}</td>
-      <td data-f="r">${ratioCell(d,M)}</td>
-      <td style="text-align:left"><input class="cell" style="width:160px;text-align:left;font-family:inherit" value="${esc(r.memo||'')}" oninput="setDay(${d},'memo',this.value)"></td>
+  document.getElementById('dayTable').innerHTML = M.days.map(k => {
+    const r = state.days[k], wd = dow(k);
+    const inWeek = k>=currentWeek && k<=addDays(currentWeek,6);
+    return `<tr class="${inWeek?'hl':''}" data-k="${k}">
+      <td class="${wd===0?'sun':wd===6?'sat':''}">${md(k)}</td>
+      <td>${mdShort(addDays(k,-wd))}週</td>
+      <td><input type="checkbox" ${r.closed?'checked':''} onchange="setDay('${k}','closed',this.checked)"></td>
+      <td><input class="cell" type="number" step="1000" min="0" value="${r.sales??''}" oninput="setDay('${k}','sales',this.value)"></td>
+      <td><input class="cell sm" type="number" step="1" min="0" value="${r.guests??''}" oninput="setDay('${k}','guests',this.value)"></td>
+      <td data-f="u">${has(k)&&r.guests?yen(r.sales/r.guests):'—'}</td>
+      <td data-f="r">${ratioCell(k,M)}</td>
+      <td style="text-align:left"><input class="cell" style="width:170px;text-align:left;font-family:inherit" value="${esc(r.memo||'')}" oninput="setDay('${k}','memo',this.value)"></td>
     </tr>`;
-  }
-  document.getElementById('dayTable').innerHTML = html;
+  }).join('');
 }
 function refreshDayDerived(M){
   document.querySelectorAll('#dayTable tr').forEach(tr => {
-    const d = +tr.dataset.d, r = state.days[key(d)];
-    tr.querySelector('[data-f="u"]').textContent = has(d)&&r.guests?yen(r.sales/r.guests):'—';
-    tr.querySelector('[data-f="r"]').innerHTML = ratioCell(d,M);
+    const k = tr.dataset.k, r = state.days[k];
+    tr.querySelector('[data-f="u"]').textContent = has(k)&&r.guests?yen(r.sales/r.guests):'—';
+    tr.querySelector('[data-f="r"]').innerHTML = ratioCell(k,M);
   });
 }
 
 /* ---------- 操作 ---------- */
 let timer;
-function setDay(d, field, v){
-  const r = state.days[key(d)];
+function setDay(k, field, v){
+  const r = state.days[k];
   if(field==='sales'||field==='guests') r[field] = v==='' ? null : Math.max(0, +v);
   else r[field] = v;
   save();
   clearTimeout(timer); timer = setTimeout(render, field==='memo'?400:150);
 }
 function selectWeek(id){ currentWeek = id; render(); }
-// POS日別売上CSV（Shift-JIS、列「日付」「純売上(税抜)」）を取り込み
+function selectMonth(i){ currentMonth = i; render(); }
+
+// POS日別売上CSV（Shift-JIS／UTF-8、列「日付」「純売上(税抜)」）を取り込み
 function importCSV(e){
   const f = e.target.files[0]; if(!f) return;
   f.arrayBuffer().then(buf => {
     let text = new TextDecoder('utf-8').decode(buf);
     if(!text.includes('日付')) text = new TextDecoder('shift_jis').decode(buf);
-    const lines = text.split(/\r?\n/).map(l=>l.split(','));
-    const h = lines[0].map(x=>x.trim()), iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
+    const lines = text.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(',').map(c=>c.trim().replace(/^"|"$/g,'')));
+    const h = lines[0], iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
     if(iD<0||iS<0){ notify('「日付」「純売上(税抜)」列が見つかりません。', true); return; }
     const vals = {};
     lines.slice(1).forEach(c => {
       const m = (c[iD]||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-      if(m && +m[1]===YEAR && +m[2]===MONTH) vals[+m[3]] = +c[iS] || 0;
+      if(m){ const k = `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`; if(state.days[k]) vals[k] = +c[iS] || 0; }
     });
-    // 最後に売上がある日までの0円日＝休業、それ以降の0円日＝未集計（日曜のみ定休日と想定）
-    const last = Math.max(0, ...Object.keys(vals).filter(d=>vals[d]>0).map(Number));
-    let n = 0;
-    Object.keys(vals).map(Number).forEach(d => {
-      const v = vals[d], r = state.days[key(d)];
-      if(v>0){ r.sales = v; r.closed = false; n++; }
-      else if(d<last){ r.sales = null; r.closed = true; n++; }
-      else { r.sales = null; r.closed = dow(d)===0; }
+    const keys = Object.keys(vals).sort();
+    if(!keys.length){ notify(`${MONTHS[0].m}月〜${MONTHS[MONTHS.length-1].m}月の日付が見つかりません。`, true); return; }
+    const last = keys.filter(k=>vals[k]>0).pop() || keys[0];
+    keys.forEach(k => {
+      const r = state.days[k];
+      if(vals[k]>0){ r.sales = vals[k]; r.closed = false; }
+      else if(k<last){ r.sales = null; r.closed = true; }
+      else { r.sales = null; r.closed = dow(k)===0; }
     });
     const row = name => lines.find(c=>c[iD]===name);
     const pm = row('前月実績'), py = row('前年実績');
-    if(pm) state.ref.prevMonth = +pm[iS]; if(py) state.ref.prevYear = +py[iS];
-    save(); render(); notify(`${MONTH}/1〜${MONTH}/${last} の${n}日分を取り込みました。`);
+    if(pm || py){
+      state.refs = state.refs.filter(r => !(r.from===keys[0] && r.to===last));
+      state.refs.push({from:keys[0], to:last, prevMonth: pm ? +pm[iS] : null, prevYear: py ? +py[iS] : null});
+    }
+    currentWeek = addDays(last, -dow(last));
+    save(); render(); notify(`${md(keys[0])}〜${md(last)} の売上を取り込みました。`);
   });
   e.target.value = '';
 }
@@ -469,16 +507,16 @@ function notify(msg, err){
   n.textContent = msg; n.style.background = err ? 'var(--bad-soft)' : 'var(--good-soft)'; n.style.color = err ? 'var(--bad)' : 'var(--good)';
   n.hidden = false; clearTimeout(n._t); n._t = setTimeout(()=>{ n.hidden = true; }, 5000);
 }
-function resetSample(){
+function resetData(){
   const b = document.getElementById('resetBtn');
   if(!resetArmed){
     b.textContent = 'もう一度押すとリセット'; b.style.color = 'var(--bad)';
-    resetArmed = setTimeout(()=>{ resetArmed = null; b.textContent = 'CSV取込時に戻す'; b.style.color = ''; }, 4000);
+    resetArmed = setTimeout(()=>{ resetArmed = null; b.textContent = '取込データに戻す'; b.style.color = ''; }, 4000);
     return;
   }
-  clearTimeout(resetArmed); resetArmed = null; b.textContent = 'CSV取込時に戻す'; b.style.color = '';
-  notify('添付CSV（11/1〜28）の取込直後の状態に戻しました。');
-  state = csvState(); save(); render();
+  clearTimeout(resetArmed); resetArmed = null; b.textContent = '取込データに戻す'; b.style.color = '';
+  state = freshState(); save(); render();
+  notify('POS CSV（11/1〜12/5）の取込直後の状態に戻しました。');
 }
 
 load();
