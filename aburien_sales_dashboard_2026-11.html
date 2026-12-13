@@ -116,7 +116,7 @@
     <div class="card p-5 lg:col-span-2">
       <div class="flex items-baseline justify-between mb-3">
         <h3 class="font-bold">支払方法別売上</h3>
-        <span class="label">税込・お客様の支払額</span>
+        <span class="label">税抜</span>
       </div>
       <div id="payBox"></div>
     </div>
@@ -159,7 +159,7 @@
     <h3 class="font-bold mb-3">週別サマリー</h3>
     <div class="overflow-x-auto">
       <table class="data w-full num">
-        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上（税抜）</th><th>日平均</th><th>客数</th><th>現金（税込）</th><th>現金以外（税込）</th><th>前週比</th><th>前月同期比</th><th>前年同期比</th></tr></thead>
+        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上（税抜）</th><th>日平均</th><th>客数</th><th>現金（税抜）</th><th>現金以外（税抜）</th><th>前週比</th><th>前月同期比</th><th>前年同期比</th></tr></thead>
         <tbody id="weekTable"></tbody>
       </table>
     </div>
@@ -172,21 +172,21 @@
     </div>
     <div class="overflow-x-auto">
       <table class="data w-full num">
-        <thead><tr><th>日付</th><th>週</th><th>休</th><th>売上（税抜）</th><th>客数</th><th>客単価</th><th>現金（税込）</th><th>現金以外（税込）</th><th>月平均比</th><th style="text-align:left">メモ</th></tr></thead>
+        <thead><tr><th>日付</th><th>週</th><th>休</th><th>売上（税抜）</th><th>客数</th><th>客単価</th><th>現金（税抜）</th><th>現金以外（税抜）</th><th>月平均比</th><th style="text-align:left">メモ</th></tr></thead>
         <tbody id="dayTable"></tbody>
       </table>
     </div>
   </section>
 
   <footer class="text-xs pb-6" style="color:var(--sub)">
-    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）、POS取引データCSV（12/6〜12/12、取消を除く通常取引42件）。売上は税抜（取引データは合計−内消費税）。支払方法別は税込のお客様支払額で、取引データの「内現金支払金額」を現金、残り（POSの「内クレジット支払金額」欄に記録）を現金以外としています。クレジットとQR等の内訳はCSVに区別がないため分けていません。客数は取引データの「人数」（12/6以降のみ）。日別CSVの客数は1日1件で記録されている日が大半のため取り込んでいません。売上0・取引なしの日は休業扱い、まだ来ていない日曜は定休日と想定。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
+    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）、POS取引データCSV（12/6〜12/12、取消を除く通常取引42件）。売上は税抜（取引データは合計−内消費税）。支払方法別も税抜で、取引データの「内現金支払金額」を現金、残り（POSの「内クレジット支払金額」欄に記録）を現金以外とし、各取引の内消費税を支払額の比率で按分して差し引いています。クレジットとQR等の内訳はCSVに区別がないため分けていません。客数は取引データの「人数」（12/6以降のみ）。日別CSVの客数は1日1件で記録されている日が大半のため取り込んでいません。売上0・取引なしの日は休業扱い、まだ来ていない日曜は定休日と想定。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
   </footer>
 </div>
 
 <script>
 const DOW = ['日','月','火','水','木','金','土'];
 const MONTHS = [{y:2026, m:11}, {y:2026, m:12}];
-const STORE_KEY = 'aburien-sales-v5';
+const STORE_KEY = 'aburien-sales-v6';
 const DEFAULT_WEEK = '2026-12-06';
 const DEFAULT_MONTH = 1; // 12月
 
@@ -218,14 +218,15 @@ const CSV_MEMO = {
   '2026-11-25':'POS：取引3件・客数20名','2026-12-04':'POS：取引7件・客数7名','2026-12-05':'POS：取引9件・客数19名'
 };
 // POS CSVの前月実績・前年実績（税抜）。期間はCSVの取込範囲。
-// POS取引データCSV（12/6〜12/12）より日別集計：売上=税抜、cash/other=税込（現金／現金以外）
+// POS取引データCSV（12/6〜12/12）より日別集計（すべて税抜）。cash/other＝現金／現金以外。
+// 各取引の消費税を支払額の比率で按分（今回の取引はすべて現金のみ・現金以外のみ）。
 const CSV_TX = {
-  '2026-12-07':{sales:117713, guests:12, cash:87610,  other:41870,  tx:6},
-  '2026-12-08':{sales:150434, guests:13, cash:89430,  other:76044,  tx:6},
-  '2026-12-09':{sales:188573, guests:16, cash:106430, other:100996, tx:8},
-  '2026-12-10':{sales:151266, guests:17, cash:69640,  other:96750,  tx:7},
-  '2026-12-11':{sales:247638, guests:22, cash:167210, other:104160, tx:9, noGuest:1},
-  '2026-12-12':{sales:98740,  guests:14, cash:80840,  other:27770,  tx:6},
+  '2026-12-07':{sales:117713, guests:12, cash:79647,  other:38066, tx:6},
+  '2026-12-08':{sales:150434, guests:13, cash:81301,  other:69133, tx:6},
+  '2026-12-09':{sales:188573, guests:16, cash:96756,  other:91817, tx:8},
+  '2026-12-10':{sales:151266, guests:17, cash:63310,  other:87956, tx:7},
+  '2026-12-11':{sales:247638, guests:22, cash:152011, other:95627, tx:9, noGuest:1},
+  '2026-12-12':{sales:98740,  guests:14, cash:73494,  other:25246, tx:6},
 };
 const TX_RANGE = {from:'2026-12-06', to:'2026-12-12'};
 const CSV_REFS = [
@@ -410,11 +411,11 @@ function render(){
         <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm" style="background:${color}"></span><span class="text-sm font-semibold">${name}</span></div>
         <div class="text-right"><span class="num text-xl font-bold">${yen(v)}</span> <span class="num text-sm" style="color:var(--sub)">${pct(v/t)}</span>${pw ? `<div>${delta(v, pv, '前週比')}</div>` : ''}</div></div>`;
     document.getElementById('payBox').innerHTML =
-      `<div class="flex items-baseline justify-between gap-3 pb-2" style="border-bottom:1px solid var(--line)"><span class="text-sm font-semibold">合計（税込）</span><span class="num text-2xl font-bold">${yen(t)}</span></div>` +
+      `<div class="flex items-baseline justify-between gap-3 pb-2" style="border-bottom:1px solid var(--line)"><span class="text-sm font-semibold">合計（税抜）</span><span class="num text-2xl font-bold">${yen(t)}</span></div>` +
       line('現金', wk.cash, 'var(--ember)', pw&&pw.cash) +
       line('現金以外（クレジット・QR等）', wk.other, 'var(--muted-bar)', pw&&pw.other) +
       `<div class="mt-3">${payBar(wk.cash, wk.other)}</div>` +
-      `<p class="text-xs mt-2" style="color:var(--sub)">税抜売上 ${yen(wk.sales)}｜支払データ ${wk.payDays}/${wk.entered}営業日分${wk.payDays<wk.entered?'（一部の日のみ）':''}</p>`;
+      `<p class="text-xs mt-2" style="color:var(--sub)">支払データ ${wk.payDays}/${wk.entered}営業日分${wk.payDays<wk.entered?'（一部の日のみ）':''}｜消費税は取引ごとに支払額の比率で按分</p>`;
   } else {
     document.getElementById('payBox').innerHTML = `<p class="text-sm" style="color:var(--sub)">この週は支払方法のデータがありません。POSの「取引データ」CSVを取り込むと、現金と現金以外（クレジット・QR等）の売上が表示されます（12/6以降の週から表示）。</p>`;
   }
@@ -426,7 +427,7 @@ function render(){
       {label:'現金以外（クレジット・QR等）', data:po, backgroundColor:C.muted, borderRadius:4, maxBarThickness:42, stack:'p'},
     ]},
     options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
-      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`, footer:i=>{ const t=i.reduce((a,x)=>a+(x.raw||0),0); return t?`合計（税込）: ${yen(t)}`:''; }}}},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`, footer:i=>{ const t=i.reduce((a,x)=>a+(x.raw||0),0); return t?`合計（税抜）: ${yen(t)}`:''; }}}},
       scales:{y:{stacked:true, beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{stacked:true, grid:{display:false}}}}
   });
 
@@ -445,8 +446,8 @@ function render(){
     kpi('日平均売上', yen(M.avg), `集計 ${M.entered}営業日 / 全${M.open}営業日`),
     kpi('前月同期比', ref&&ref.prevMonth ? pct(ref.cur/ref.prevMonth) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前月同期 ${yen(ref.prevMonth)}（POS）` : '月初からのPOS比較値なし'),
     kpi('前年同期比', ref&&ref.prevYear ? pct(ref.cur/ref.prevYear) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前年同期 ${yen(ref.prevYear)}（POS）` : '月初からのPOS比較値なし'),
-    kpi('現金売上（税込）', M.payDays ? yen(M.cash) : '—', M.payDays ? `構成比 ${pct(M.cash/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
-    kpi('現金以外（クレジット・QR等・税込）', M.payDays ? yen(M.other) : '—', M.payDays ? `構成比 ${pct(M.other/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
+    kpi('現金売上（税抜）', M.payDays ? yen(M.cash) : '—', M.payDays ? `構成比 ${pct(M.cash/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
+    kpi('現金以外（クレジット・QR等・税抜）', M.payDays ? yen(M.other) : '—', M.payDays ? `構成比 ${pct(M.other/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
     kpi('月の最高売上日', (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) + (state.days[b].memo ? `（${esc(state.days[b].memo)}）` : '') : ''; })()),
   ].join('');
 
@@ -577,7 +578,8 @@ function importTx(lines){
     const tot = +c[iTot]||0, tax = +c[iTax]||0, cash = +c[iCash]||0;
     const g = iMemo>=0 ? (c[iMemo].match(/人数[\s\u3000]*[：:][\s\u3000]*(\d+)/)||[])[1] : null;
     const a = agg[k] || (agg[k] = {sales:0, guests:0, cash:0, other:0, tx:0, noGuest:0});
-    a.sales += tot - tax; a.cash += cash; a.other += tot - cash; a.tx++;
+    const ex = tot - tax, cex = tot ? Math.round(cash*ex/tot) : 0;
+    a.sales += ex; a.cash += cex; a.other += ex - cex; a.tx++;
     if(g) a.guests += +g; else a.noGuest++;
   });
   const keys = Object.keys(agg).sort();
