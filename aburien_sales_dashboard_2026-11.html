@@ -111,13 +111,31 @@
     </div>
   </section>
 
+  <!-- Payment -->
+  <section class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+    <div class="card p-5 lg:col-span-2">
+      <div class="flex items-baseline justify-between mb-3">
+        <h3 class="font-bold">支払方法別売上</h3>
+        <span class="label">税込・お客様の支払額</span>
+      </div>
+      <div id="payBox"></div>
+    </div>
+    <div class="card p-5 lg:col-span-3">
+      <div class="flex items-baseline justify-between mb-2">
+        <h3 class="font-bold">日別 支払方法内訳</h3>
+        <span class="label">濃：現金　淡：現金以外（クレジット・QR等）</span>
+      </div>
+      <div style="position:relative;height:250px"><canvas id="chPay"></canvas></div>
+    </div>
+  </section>
+
   <!-- Month -->
   <section>
     <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
       <h2 class="text-lg font-bold">② <span id="moTitle"></span></h2>
       <div id="monthTabs" class="flex flex-wrap gap-2 no-print"></div>
     </div>
-    <div class="grid grid-cols-2 md:grid-cols-3 gap-4" id="moKpis"></div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="moKpis"></div>
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -141,7 +159,7 @@
     <h3 class="font-bold mb-3">週別サマリー</h3>
     <div class="overflow-x-auto">
       <table class="data w-full num">
-        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上</th><th>日平均</th><th>前週比</th><th>前月同期比</th><th>前年同期比</th></tr></thead>
+        <thead><tr><th>週</th><th>期間</th><th>営業日</th><th>売上（税抜）</th><th>日平均</th><th>客数</th><th>現金（税込）</th><th>現金以外（税込）</th><th>前週比</th><th>前月同期比</th><th>前年同期比</th></tr></thead>
         <tbody id="weekTable"></tbody>
       </table>
     </div>
@@ -154,23 +172,23 @@
     </div>
     <div class="overflow-x-auto">
       <table class="data w-full num">
-        <thead><tr><th>日付</th><th>週</th><th>休</th><th>売上（円）</th><th>客数</th><th>客単価</th><th>月平均比</th><th style="text-align:left">メモ</th></tr></thead>
+        <thead><tr><th>日付</th><th>週</th><th>休</th><th>売上（税抜）</th><th>客数</th><th>客単価</th><th>現金（税込）</th><th>現金以外（税込）</th><th>月平均比</th><th style="text-align:left">メモ</th></tr></thead>
         <tbody id="dayTable"></tbody>
       </table>
     </div>
   </section>
 
   <footer class="text-xs pb-6" style="color:var(--sub)">
-    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）。売上0の日は休業扱い、まだ来ていない日曜は定休日と想定。POSの客数は1日1件で記録されている日が大半で実数と判断できないため取り込んでいません。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較です。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
+    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）、POS取引データCSV（12/6〜12/12、取消を除く通常取引42件）。売上は税抜（取引データは合計−内消費税）。支払方法別は税込のお客様支払額で、取引データの「内現金支払金額」を現金、残り（POSの「内クレジット支払金額」欄に記録）を現金以外としています。クレジットとQR等の内訳はCSVに区別がないため分けていません。客数は取引データの「人数」（12/6以降のみ）。日別CSVの客数は1日1件で記録されている日が大半のため取り込んでいません。売上0・取引なしの日は休業扱い、まだ来ていない日曜は定休日と想定。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
   </footer>
 </div>
 
 <script>
 const DOW = ['日','月','火','水','木','金','土'];
 const MONTHS = [{y:2026, m:11}, {y:2026, m:12}];
-const STORE_KEY = 'aburien-sales-v4';
-const DEFAULT_WEEK = '2026-11-29';
-const DEFAULT_MONTH = 0; // 11月
+const STORE_KEY = 'aburien-sales-v5';
+const DEFAULT_WEEK = '2026-12-06';
+const DEFAULT_MONTH = 1; // 12月
 
 const pad = n => String(n).padStart(2,'0');
 const iso = dt => `${dt.getFullYear()}-${pad(dt.getMonth()+1)}-${pad(dt.getDate())}`;
@@ -200,6 +218,16 @@ const CSV_MEMO = {
   '2026-11-25':'POS：取引3件・客数20名','2026-12-04':'POS：取引7件・客数7名','2026-12-05':'POS：取引9件・客数19名'
 };
 // POS CSVの前月実績・前年実績（税抜）。期間はCSVの取込範囲。
+// POS取引データCSV（12/6〜12/12）より日別集計：売上=税抜、cash/other=税込（現金／現金以外）
+const CSV_TX = {
+  '2026-12-07':{sales:117713, guests:12, cash:87610,  other:41870,  tx:6},
+  '2026-12-08':{sales:150434, guests:13, cash:89430,  other:76044,  tx:6},
+  '2026-12-09':{sales:188573, guests:16, cash:106430, other:100996, tx:8},
+  '2026-12-10':{sales:151266, guests:17, cash:69640,  other:96750,  tx:7},
+  '2026-12-11':{sales:247638, guests:22, cash:167210, other:104160, tx:9, noGuest:1},
+  '2026-12-12':{sales:98740,  guests:14, cash:80840,  other:27770,  tx:6},
+};
+const TX_RANGE = {from:'2026-12-06', to:'2026-12-12'};
 const CSV_REFS = [
   {from:'2026-11-01', to:'2026-11-28', prevMonth:2255934, prevYear:2796611},
   {from:'2026-11-29', to:'2026-12-05', prevMonth:425621, prevYear:749530},
@@ -215,14 +243,27 @@ function freshState(){
     else days[k] = {sales:null, guests:null, closed:dow(k)===0, memo:''};
     if(CSV_MEMO[k]) days[k].memo = CSV_MEMO[k];
   });
+  applyTx(days, CSV_TX, TX_RANGE.from, TX_RANGE.to);
   return {days, refs: CSV_REFS.map(r=>({...r}))};
+}
+
+const blankDay = k => ({sales:null, guests:null, cash:null, other:null, closed:dow(k)===0, memo:''});
+// 取引データの日別集計を反映（期間内で取引のない日は休業）
+function applyTx(days, agg, from, to){
+  ALL_DAYS.filter(k => k>=from && k<=to).forEach(k => {
+    const a = agg[k], r = days[k] || (days[k] = blankDay(k));
+    if(a){
+      Object.assign(r, {sales:a.sales, guests:a.guests, cash:a.cash, other:a.other, closed:false});
+      r.memo = `POS取引データ：取引${a.tx}件` + (a.noGuest ? `（人数未記録${a.noGuest}件）` : '');
+    } else Object.assign(r, {sales:null, guests:null, cash:null, other:null, closed:true});
+  });
 }
 
 let state;
 function load(){
   try{ const raw = localStorage.getItem(STORE_KEY); if(raw) state = JSON.parse(raw); }catch(e){}
   if(!state || !state.days) state = freshState();
-  ALL_DAYS.forEach(k => { if(!state.days[k]) state.days[k] = {sales:null, guests:null, closed:dow(k)===0, memo:''}; });
+  ALL_DAYS.forEach(k => { if(!state.days[k]) state.days[k] = blankDay(k); });
   state.refs = state.refs || [];
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
@@ -230,6 +271,7 @@ function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }c
 /* ---------- 計算 ---------- */
 const has = k => { const r = state.days[k]; return r && r.sales!=null && r.sales!=='' && !isNaN(r.sales); };
 const sales = k => +state.days[k].sales;
+const hasPay = k => { const r = state.days[k]; return r && ((r.cash!=null && r.cash!=='') || (r.other!=null && r.other!=='')); };
 const lastData = () => ALL_DAYS.filter(has).pop() || null;
 
 // 日曜始まりの週。データのある最終週まで。
@@ -245,9 +287,14 @@ function buildWeeks(){
   return out;
 }
 function rangeStats(days){
-  let total=0, guests=0, entered=0, open=0;
-  days.forEach(k => { const r = state.days[k]; if(!r.closed) open++; if(has(k)){ total += sales(k); guests += +(r.guests||0); entered++; } });
-  return {sales:total, guests, entered, open, complete: entered>=open, avg: entered ? total/entered : null, unit: guests ? total/guests : null};
+  let total=0, guests=0, entered=0, open=0, cash=0, other=0, payDays=0, guestSales=0;
+  days.forEach(k => {
+    const r = state.days[k]; if(!r.closed) open++;
+    if(has(k)){ total += sales(k); entered++; if(r.guests){ guests += +r.guests; guestSales += sales(k); } }
+    if(hasPay(k)){ cash += +(r.cash||0); other += +(r.other||0); payDays++; }
+  });
+  return {sales:total, guests, entered, open, complete: entered>=open, avg: entered ? total/entered : null, unit: guests ? guestSales/guests : null,
+    cash, other, payDays, gross: cash+other};
 }
 const refFor = (from, to) => state.refs.find(r => r.from===from && r.to===to) || null;
 function monthStats(mi){
@@ -319,7 +366,7 @@ function render(){
   document.getElementById('wkKpis').innerHTML = [
     kpi('前週差額', prev&&prev.entered&&wk.entered ? `<span style="color:${wk.sales>=prev.sales?'var(--good)':'var(--bad)'}">${wk.sales>=prev.sales?'+':''}${yen(wk.sales-prev.sales)}</span>` : '—', prev ? `前週（${wlabel(prev)}）${yen(prev.sales)}` : '前週データなし'),
     kpi('日平均売上', yen(wk.avg), delta(wk.avg, prev&&prev.avg, '前週比')),
-    kpi('営業日数', `${wk.open}日`, `休業 ${wk.days.length-wk.open}日｜集計済 ${wk.entered}日`),
+    kpi('客数 / 客単価（税抜）', wk.guests ? `${wk.guests.toLocaleString()}名` : '—', wk.guests ? `客単価 <span class="num font-semibold">${yen(wk.unit)}</span>｜${wk.open}営業日` : `客数データなし｜${wk.open}営業日・休業 ${wk.days.length-wk.open}日`),
     kpi('前月同期比', wk.ref ? ratioTxt(wk.sales, wk.ref.prevMonth) : '—', wk.ref ? `前月同期実績 ${yen(wk.ref.prevMonth)}（POS）` : 'この期間のPOS比較値なし'),
     kpi('前年同期比', wk.ref ? ratioTxt(wk.sales, wk.ref.prevYear) : '—', wk.ref ? `前年同期実績 ${yen(wk.ref.prevYear)}（POS）` : 'この期間のPOS比較値なし'),
     kpi('最高売上日', (() => { const b = wk.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = wk.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) : ''; })()),
@@ -355,6 +402,34 @@ function render(){
   } else hl = '<p style="color:var(--sub)">この週の実績はまだ入力されていません。</p>';
   document.getElementById('wkHighlights').innerHTML = hl;
 
+  // payment
+  const payBar = (cash, other) => { const t = cash+other; return t ? `<div class="flex h-3 rounded-full overflow-hidden mt-1 mb-1" style="background:var(--track)"><span style="width:${cash/t*100}%;background:var(--ember)"></span><span style="width:${other/t*100}%;background:var(--muted-bar)"></span></div>` : ''; };
+  if(wk.payDays){
+    const t = wk.gross, pw = prev && prev.payDays ? prev : null;
+    const line = (name, v, color, pv) => `<div class="flex items-baseline justify-between gap-3 py-2" style="border-bottom:1px solid var(--row)">
+        <div class="flex items-center gap-2"><span class="inline-block w-3 h-3 rounded-sm" style="background:${color}"></span><span class="text-sm font-semibold">${name}</span></div>
+        <div class="text-right"><span class="num text-xl font-bold">${yen(v)}</span> <span class="num text-sm" style="color:var(--sub)">${pct(v/t)}</span>${pw ? `<div>${delta(v, pv, '前週比')}</div>` : ''}</div></div>`;
+    document.getElementById('payBox').innerHTML =
+      `<div class="flex items-baseline justify-between gap-3 pb-2" style="border-bottom:1px solid var(--line)"><span class="text-sm font-semibold">合計（税込）</span><span class="num text-2xl font-bold">${yen(t)}</span></div>` +
+      line('現金', wk.cash, 'var(--ember)', pw&&pw.cash) +
+      line('現金以外（クレジット・QR等）', wk.other, 'var(--muted-bar)', pw&&pw.other) +
+      `<div class="mt-3">${payBar(wk.cash, wk.other)}</div>` +
+      `<p class="text-xs mt-2" style="color:var(--sub)">税抜売上 ${yen(wk.sales)}｜支払データ ${wk.payDays}/${wk.entered}営業日分${wk.payDays<wk.entered?'（一部の日のみ）':''}</p>`;
+  } else {
+    document.getElementById('payBox').innerHTML = `<p class="text-sm" style="color:var(--sub)">この週は支払方法のデータがありません。POSの「取引データ」CSVを取り込むと、現金と現金以外（クレジット・QR等）の売上が表示されます（12/6以降の週から表示）。</p>`;
+  }
+  const pc = wk.days.map(k => hasPay(k) ? +(state.days[k].cash||0) : null), po = wk.days.map(k => hasPay(k) ? +(state.days[k].other||0) : null);
+  drawChart('chPay', {
+    type:'bar',
+    data:{labels:wk.days.map(md), datasets:[
+      {label:'現金', data:pc, backgroundColor:C.ember, borderRadius:4, maxBarThickness:42, stack:'p'},
+      {label:'現金以外（クレジット・QR等）', data:po, backgroundColor:C.muted, borderRadius:4, maxBarThickness:42, stack:'p'},
+    ]},
+    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:c=>c.raw==null?null:`${c.dataset.label}: ${yen(c.raw)}`, footer:i=>{ const t=i.reduce((a,x)=>a+(x.raw||0),0); return t?`合計（税込）: ${yen(t)}`:''; }}}},
+      scales:{y:{stacked:true, beginAtZero:true, ticks:{callback:v=>(v/10000)+'万'}}, x:{stacked:true, grid:{display:false}}}}
+  });
+
   // month
   document.getElementById('monthTabs').innerHTML = MONTHS.map((x,i) => {
     const s = monthStats(i);
@@ -370,6 +445,8 @@ function render(){
     kpi('日平均売上', yen(M.avg), `集計 ${M.entered}営業日 / 全${M.open}営業日`),
     kpi('前月同期比', ref&&ref.prevMonth ? pct(ref.cur/ref.prevMonth) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前月同期 ${yen(ref.prevMonth)}（POS）` : '月初からのPOS比較値なし'),
     kpi('前年同期比', ref&&ref.prevYear ? pct(ref.cur/ref.prevYear) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前年同期 ${yen(ref.prevYear)}（POS）` : '月初からのPOS比較値なし'),
+    kpi('現金売上（税込）', M.payDays ? yen(M.cash) : '—', M.payDays ? `構成比 ${pct(M.cash/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
+    kpi('現金以外（クレジット・QR等・税込）', M.payDays ? yen(M.other) : '—', M.payDays ? `構成比 ${pct(M.other/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
     kpi('月の最高売上日', (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) + (state.days[b].memo ? `（${esc(state.days[b].memo)}）` : '') : ''; })()),
   ].join('');
 
@@ -417,6 +494,7 @@ function render(){
     return `<tr class="${w.id===currentWeek?'hl':''}">
       <td>${i+1}</td><td>${md(w.from)}–${md(w.to)}</td><td>${w.open}日</td>
       <td>${w.entered?yen(w.sales):'—'}</td><td>${yen(w.avg)}</td>
+      <td>${w.guests?w.guests.toLocaleString()+'名':'—'}</td><td>${w.payDays?yen(w.cash):'—'}</td><td>${w.payDays?yen(w.other):'—'}</td>
       <td style="color:${dd==null?'':dd>=0?'var(--good)':'var(--bad)'}">${dd==null?'—':(dd>=0?'+':'')+(dd*100).toFixed(1)+'%'}</td>
       <td style="color:${col(rm)}">${pct(rm)}</td><td style="color:${col(ry)}">${pct(ry)}</td></tr>`;
   }).join('');
@@ -442,6 +520,8 @@ function buildDayTable(M){
       <td><input class="cell" type="number" step="1000" min="0" value="${r.sales??''}" oninput="setDay('${k}','sales',this.value)"></td>
       <td><input class="cell sm" type="number" step="1" min="0" value="${r.guests??''}" oninput="setDay('${k}','guests',this.value)"></td>
       <td data-f="u">${has(k)&&r.guests?yen(r.sales/r.guests):'—'}</td>
+      <td><input class="cell" style="width:100px" type="number" step="10" min="0" value="${r.cash??''}" oninput="setDay('${k}','cash',this.value)"></td>
+      <td><input class="cell" style="width:100px" type="number" step="10" min="0" value="${r.other??''}" oninput="setDay('${k}','other',this.value)"></td>
       <td data-f="r">${ratioCell(k,M)}</td>
       <td style="text-align:left"><input class="cell" style="width:170px;text-align:left;font-family:inherit" value="${esc(r.memo||'')}" oninput="setDay('${k}','memo',this.value)"></td>
     </tr>`;
@@ -459,7 +539,7 @@ function refreshDayDerived(M){
 let timer;
 function setDay(k, field, v){
   const r = state.days[k];
-  if(field==='sales'||field==='guests') r[field] = v==='' ? null : Math.max(0, +v);
+  if(['sales','guests','cash','other'].includes(field)) r[field] = v==='' ? null : Math.max(0, +v);
   else r[field] = v;
   save();
   clearTimeout(timer); timer = setTimeout(render, field==='memo'?400:150);
@@ -467,13 +547,55 @@ function setDay(k, field, v){
 function selectWeek(id){ currentWeek = id; render(); }
 function selectMonth(i){ currentMonth = i; render(); }
 
-// POS日別売上CSV（Shift-JIS／UTF-8、列「日付」「純売上(税抜)」）を取り込み
+// 引用符・改行入りのCSVを解析
+function parseCSV(text){
+  const out = []; let row = [], cell = '', q = false;
+  for(let i=0; i<text.length; i++){
+    const ch = text[i];
+    if(q){ if(ch==='"'){ if(text[i+1]==='"'){ cell+='"'; i++; } else q = false; } else cell += ch; }
+    else if(ch==='"') q = true;
+    else if(ch===','){ row.push(cell); cell=''; }
+    else if(ch==='\n' || ch==='\r'){ if(ch==='\r' && text[i+1]==='\n') i++; row.push(cell); cell=''; if(row.some(c=>c.trim()!=='')) out.push(row); row=[]; }
+    else cell += ch;
+  }
+  row.push(cell); if(row.some(c=>c.trim()!=='')) out.push(row);
+  return out.map(r => r.map(c => c.trim()));
+}
+// POS取引データCSV（取引ID・合計・内消費税・内現金支払金額・メモの人数）を日別に集計
+function importTx(lines){
+  const h = lines[0], col = name => h.findIndex(x => x.startsWith(name));
+  const iId = col('取引ID'), iDt = col('取引日時'), iKind = col('取引区分'), iCancel = col('取消区分'),
+        iTot = h.indexOf('合計'), iTax = col('内消費税'), iCash = col('内現金支払金額'), iMemo = h.indexOf('メモ');
+  if([iId,iDt,iTot,iTax,iCash].some(i=>i<0)){ notify('取引データCSVの必要な列（取引ID・取引日時・合計・内消費税・内現金支払金額）が見つかりません。', true); return; }
+  const seen = new Set(), agg = {};
+  lines.slice(1).forEach(c => {
+    if(seen.has(c[iId])) return; seen.add(c[iId]);
+    if(iKind>=0 && c[iKind]!=='1') return;
+    if(iCancel>=0 && c[iCancel]==='1') return;
+    const m = (c[iDt]||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})/); if(!m) return;
+    const k = `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`; if(!state.days[k]) return;
+    const tot = +c[iTot]||0, tax = +c[iTax]||0, cash = +c[iCash]||0;
+    const g = iMemo>=0 ? (c[iMemo].match(/人数[\s\u3000]*[：:][\s\u3000]*(\d+)/)||[])[1] : null;
+    const a = agg[k] || (agg[k] = {sales:0, guests:0, cash:0, other:0, tx:0, noGuest:0});
+    a.sales += tot - tax; a.cash += cash; a.other += tot - cash; a.tx++;
+    if(g) a.guests += +g; else a.noGuest++;
+  });
+  const keys = Object.keys(agg).sort();
+  if(!keys.length){ notify('取り込める取引が見つかりません。', true); return; }
+  applyTx(state.days, agg, keys[0], keys[keys.length-1]);
+  currentWeek = addDays(keys[keys.length-1], -dow(keys[keys.length-1]));
+  const mi = monthIndexOf(keys[keys.length-1]); if(mi>=0) currentMonth = mi;
+  save(); render();
+  notify(`取引データ：${md(keys[0])}〜${md(keys[keys.length-1])} の取引${Object.values(agg).reduce((a,x)=>a+x.tx,0)}件を取り込みました。`);
+}
+// POS日別売上CSV（Shift-JIS／UTF-8、列「日付」「純売上(税抜)」）または取引データCSVを取り込み
 function importCSV(e){
   const f = e.target.files[0]; if(!f) return;
   f.arrayBuffer().then(buf => {
     let text = new TextDecoder('utf-8').decode(buf);
-    if(!text.includes('日付')) text = new TextDecoder('shift_jis').decode(buf);
-    const lines = text.split(/\r?\n/).filter(l=>l.trim()).map(l=>l.split(',').map(c=>c.trim().replace(/^"|"$/g,'')));
+    if(!text.includes('日付') && !text.includes('取引ID')) text = new TextDecoder('shift_jis').decode(buf);
+    const lines = parseCSV(text);
+    if(lines[0] && lines[0].some(x=>x.startsWith('取引ID'))) return importTx(lines);
     const h = lines[0], iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
     if(iD<0||iS<0){ notify('「日付」「純売上(税抜)」列が見つかりません。', true); return; }
     const vals = {};
@@ -516,7 +638,7 @@ function resetData(){
   }
   clearTimeout(resetArmed); resetArmed = null; b.textContent = '取込データに戻す'; b.style.color = '';
   state = freshState(); save(); render();
-  notify('POS CSV（11/1〜12/5）の取込直後の状態に戻しました。');
+  notify('POS CSV（11/1〜12/12）の取込直後の状態に戻しました。');
 }
 
 load();
