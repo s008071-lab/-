@@ -179,15 +179,15 @@
   </section>
 
   <footer class="text-xs pb-6" style="color:var(--sub)">
-    データ出典：POS日別売上CSV（2026_11：11/1〜11/28、2026_12：11/29〜12/5）、POS取引データCSV（12/6〜12/12、取消を除く通常取引42件）。売上は税抜（取引データは合計−内消費税）。支払方法別も税抜で、取引データの「内現金支払金額」を現金、残り（POSの「内クレジット支払金額」欄に記録）を現金以外とし、各取引の内消費税を支払額の比率で按分して差し引いています。クレジットとQR等の内訳はCSVに区別がないため分けていません。客数は取引データの「人数」（12/6以降のみ）。日別CSVの客数は1日1件で記録されている日が大半のため取り込んでいません。売上0・取引なしの日は休業扱い、まだ来ていない日曜は定休日と想定。前月同期比・前年同期比はPOSのCSVに含まれる前月実績・前年実績（税抜）との比較。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
+    データ出典：POS日別売上CSV（2026_11：11/1〜11/30、2026_12：11/29〜12/5、2026_12_1：12/1〜12/31［実績は12/19まで］）、POS取引データCSV（12/6〜12/12、取消を除く通常取引42件）。売上はすべて税抜。支払方法別は取引データの「内現金支払金額」を現金、残り（POSの「内クレジット支払金額」欄に記録）を現金以外とし、各取引の内消費税を支払額の比率で按分して差し引いた税抜額です（取引データのある日のみ。クレジットとQR等はCSVに区別がないため合算）。客数は12/7以降のみ（取引データの人数・日別CSVの客数）。それ以前の日別CSVの客数は1日1件で記録されている日が大半のため取り込んでいません。売上0の日は休業扱い、まだ来ていない日曜は定休日と想定。前月・前年実績はPOSのCSVに載っている同じ期間の値（月次CSVは月計、週のCSVは同じ7日間）。週の基準日平均＝その週の初日が属する月の営業日平均。着地予測＝累計実績＋残り営業日数×その月の営業日平均。
   </footer>
 </div>
 
 <script>
 const DOW = ['日','月','火','水','木','金','土'];
 const MONTHS = [{y:2026, m:11}, {y:2026, m:12}];
-const STORE_KEY = 'aburien-sales-v6';
-const DEFAULT_WEEK = '2026-12-06';
+const STORE_KEY = 'aburien-sales-v7';
+const DEFAULT_WEEK = '2026-12-13';
 const DEFAULT_MONTH = 1; // 12月
 
 const pad = n => String(n).padStart(2,'0');
@@ -211,13 +211,16 @@ const CSV_SALES = {
   '2026-11-15':0,'2026-11-16':77637,'2026-11-17':76637,'2026-11-18':70264,'2026-11-19':79455,'2026-11-20':57910,'2026-11-21':29873,
   '2026-11-22':0,'2026-11-23':0,'2026-11-24':0,'2026-11-25':272092,'2026-11-26':85637,'2026-11-27':79691,'2026-11-28':28582,
   '2026-11-29':0,'2026-11-30':61910,
-  '2026-12-01':74091,'2026-12-02':85819,'2026-12-03':85364,'2026-12-04':176731,'2026-12-05':123950
+  '2026-12-01':74091,'2026-12-02':85819,'2026-12-03':85364,'2026-12-04':176731,'2026-12-05':123950,
+  '2026-12-13':0,'2026-12-14':135469,'2026-12-15':163088,'2026-12-16':170402,'2026-12-17':163512,'2026-12-18':185078,'2026-12-19':100803
 };
+// 日別CSV（2026_12_1）の客数。POSが卓ごとの会計を記録し始めた12/7以降のみ採用。
+const GUEST_FROM = '2026-12-07';
+const CSV_GUESTS = {'2026-12-11':23,'2026-12-14':48,'2026-12-15':13,'2026-12-16':15,'2026-12-17':21,'2026-12-18':24,'2026-12-19':9};
 const CSV_MEMO = {
   '2026-11-03':'文化の日','2026-11-23':'勤労感謝の日','2026-11-14':'売上0（休業扱い）','2026-11-24':'売上0（休業扱い）',
   '2026-11-25':'POS：取引3件・客数20名','2026-12-04':'POS：取引7件・客数7名','2026-12-05':'POS：取引9件・客数19名'
 };
-// POS CSVの前月実績・前年実績（税抜）。期間はCSVの取込範囲。
 // POS取引データCSV（12/6〜12/12）より日別集計（すべて税抜）。cash/other＝現金／現金以外。
 // 各取引の消費税を支払額の比率で按分（今回の取引はすべて現金のみ・現金以外のみ）。
 const CSV_TX = {
@@ -229,8 +232,10 @@ const CSV_TX = {
   '2026-12-12':{sales:98740,  guests:14, cash:73494,  other:25246, tx:6},
 };
 const TX_RANGE = {from:'2026-12-06', to:'2026-12-12'};
+// POS CSVの前月実績・前年実績（税抜）。期間はCSVに載っている日付の範囲（月次CSVなら1か月分）。
 const CSV_REFS = [
-  {from:'2026-11-01', to:'2026-11-28', prevMonth:2255934, prevYear:2796611},
+  {from:'2026-11-01', to:'2026-11-30', prevMonth:2255934, prevYear:2796611},
+  {from:'2026-12-01', to:'2026-12-31', prevMonth:1600929, prevYear:3655783},
   {from:'2026-11-29', to:'2026-12-05', prevMonth:425621, prevYear:749530},
 ];
 
@@ -245,6 +250,7 @@ function freshState(){
     if(CSV_MEMO[k]) days[k].memo = CSV_MEMO[k];
   });
   applyTx(days, CSV_TX, TX_RANGE.from, TX_RANGE.to);
+  Object.entries(CSV_GUESTS).forEach(([k,g]) => { days[k].guests = g; });
   return {days, refs: CSV_REFS.map(r=>({...r}))};
 }
 
@@ -303,9 +309,8 @@ function monthStats(mi){
   const s = rangeStats(days);
   const L = days.filter(has).pop() || null;
   const remainingOpen = days.filter(k => !has(k) && !state.days[k].closed && (!L || k>L)).length;
-  // 月初から始まるPOS比較値（最も新しい期間）を採用し、同じ期間の売上と比べる
-  const r = state.refs.filter(x => x.from===days[0] && (!L || x.to<=L)).sort((a,b)=>a.to<b.to?1:-1)[0] || null;
-  const ref = r ? {...r, cur: rangeStats(days.filter(k=>k<=r.to)).sales} : null;
+  // 月まるごとのPOS比較値（前月・前年の月計）
+  const ref = refFor(days[0], days[days.length-1]);
   return {...s, days, L, remainingOpen, ref, forecast: s.sales + remainingOpen*(s.avg||0), done: remainingOpen===0 && !!L};
 }
 const monthIndexOf = k => MONTHS.findIndex(({y,m}) => k.startsWith(`${y}-${pad(m)}`));
@@ -336,7 +341,7 @@ function render(){
   const WEEKS = buildWeeks();
   if(!WEEKS.find(w=>w.id===currentWeek)) currentWeek = WEEKS[WEEKS.length-1].id;
   const W = WEEKS.map(w => ({...w, ...rangeStats(w.days), ref: null}));
-  W.forEach(w => { const L = w.days.filter(has).pop(); w.ref = L ? refFor(w.from, L) : null; });
+  W.forEach(w => { const L = w.days.filter(has).pop(); w.ref = L ? refFor(w.from, w.to) : null; });
   const wi = W.findIndex(w => w.id===currentWeek), wk = W[wi], prev = wi>0 ? W[wi-1] : null;
   const M = monthStats(currentMonth), mo = MONTHS[currentMonth];
   const refMi = monthIndexOf(wk.from), RM = monthStats(refMi), refAvg = RM.avg;
@@ -438,14 +443,19 @@ function render(){
   }).join('');
   document.getElementById('moTitle').textContent = `${mo.m}月 ${M.done ? '月次結果（確定）' : '途中経過'}`;
   const ref = M.ref, period = M.L ? `${mo.m}/1〜${mdShort(M.L)}` : '—';
-  const refPeriod = ref ? `${mo.m}/1〜${mdShort(ref.to)}` : '';
+  const pm = mo.m===1 ? 12 : mo.m-1;
+  const cmp = (prev, who) => {
+    if(!ref || !prev) return kpi(`${who}比`, '—', 'POSの月次CSVを取り込むと表示');
+    if(M.done) return kpi(`${who}比`, pct(M.sales/prev), `${who} ${yen(prev)}（POS）`);
+    return kpi(`${who}比（着地予測）`, pct(M.forecast/prev), `累計時点 ${pct(M.sales/prev)}｜${who} ${yen(prev)}（POS）`);
+  };
   document.getElementById('moKpis').innerHTML = [
     kpi(M.done ? '月合計売上（確定）' : '月累計売上', yen(M.sales), `${period}｜${M.entered}営業日`),
     M.done ? kpi('営業日数', `${M.open}日`, `休業 ${M.days.length-M.open}日`)
            : kpi('着地予測（参考）', yen(M.forecast), `残り${M.remainingOpen}営業日 × 日平均 ${yen(M.avg)}（日曜定休と仮定）`),
     kpi('日平均売上', yen(M.avg), `集計 ${M.entered}営業日 / 全${M.open}営業日`),
-    kpi('前月同期比', ref&&ref.prevMonth ? pct(ref.cur/ref.prevMonth) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前月同期 ${yen(ref.prevMonth)}（POS）` : '月初からのPOS比較値なし'),
-    kpi('前年同期比', ref&&ref.prevYear ? pct(ref.cur/ref.prevYear) : '—', ref ? `${refPeriod}：${yen(ref.cur)} ÷ 前年同期 ${yen(ref.prevYear)}（POS）` : '月初からのPOS比較値なし'),
+    cmp(ref&&ref.prevMonth, `前月（${pm}月）実績`),
+    cmp(ref&&ref.prevYear, `前年${mo.m}月実績`),
     kpi('現金売上（税抜）', M.payDays ? yen(M.cash) : '—', M.payDays ? `構成比 ${pct(M.cash/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
     kpi('現金以外（クレジット・QR等・税抜）', M.payDays ? yen(M.other) : '—', M.payDays ? `構成比 ${pct(M.other/M.gross)}｜支払データ ${M.payDays}/${M.entered}営業日分` : '支払方法データなし'),
     kpi('月の最高売上日', (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? yen(sales(b)) : '—'; })(), (() => { const b = M.days.filter(has).sort((a,c)=>sales(c)-sales(a))[0]; return b ? md(b) + (state.days[b].memo ? `（${esc(state.days[b].memo)}）` : '') : ''; })()),
@@ -598,27 +608,30 @@ function importCSV(e){
     if(!text.includes('日付') && !text.includes('取引ID')) text = new TextDecoder('shift_jis').decode(buf);
     const lines = parseCSV(text);
     if(lines[0] && lines[0].some(x=>x.startsWith('取引ID'))) return importTx(lines);
-    const h = lines[0], iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)');
+    const h = lines[0], iD = h.indexOf('日付'), iS = h.indexOf('純売上(税抜)'), iG = h.indexOf('客数'), iN = h.indexOf('取引数');
     if(iD<0||iS<0){ notify('「日付」「純売上(税抜)」列が見つかりません。', true); return; }
-    const vals = {};
+    const vals = {}, gs = {};
     lines.slice(1).forEach(c => {
       const m = (c[iD]||'').match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
-      if(m){ const k = `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`; if(state.days[k]) vals[k] = +c[iS] || 0; }
+      if(m){ const k = `${m[1]}-${pad(+m[2])}-${pad(+m[3])}`; if(state.days[k]){ vals[k] = +c[iS] || 0;
+        // 客数はPOSが卓ごとの会計を記録し始めた12/7以降で、2名以上かつ取引数以上の日だけ採用
+        const g = iG>=0 ? +c[iG] : 0, n = iN>=0 ? +c[iN] : 0; if(k>=GUEST_FROM && g>1 && g>=n) gs[k] = g; } }
     });
     const keys = Object.keys(vals).sort();
     if(!keys.length){ notify(`${MONTHS[0].m}月〜${MONTHS[MONTHS.length-1].m}月の日付が見つかりません。`, true); return; }
     const last = keys.filter(k=>vals[k]>0).pop() || keys[0];
     keys.forEach(k => {
       const r = state.days[k];
-      if(vals[k]>0){ r.sales = vals[k]; r.closed = false; }
+      if(vals[k]>0){ r.sales = vals[k]; r.closed = false; if(gs[k]) r.guests = gs[k]; }
       else if(k<last){ r.sales = null; r.closed = true; }
       else { r.sales = null; r.closed = dow(k)===0; }
     });
     const row = name => lines.find(c=>c[iD]===name);
     const pm = row('前月実績'), py = row('前年実績');
     if(pm || py){
-      state.refs = state.refs.filter(r => !(r.from===keys[0] && r.to===last));
-      state.refs.push({from:keys[0], to:last, prevMonth: pm ? +pm[iS] : null, prevYear: py ? +py[iS] : null});
+      const to = keys[keys.length-1];
+      state.refs = state.refs.filter(r => !(r.from===keys[0] && r.to===to));
+      state.refs.push({from:keys[0], to, prevMonth: pm ? +pm[iS] : null, prevYear: py ? +py[iS] : null});
     }
     currentWeek = addDays(last, -dow(last));
     save(); render(); notify(`${md(keys[0])}〜${md(last)} の売上を取り込みました。`);
@@ -640,7 +653,7 @@ function resetData(){
   }
   clearTimeout(resetArmed); resetArmed = null; b.textContent = '取込データに戻す'; b.style.color = '';
   state = freshState(); save(); render();
-  notify('POS CSV（11/1〜12/12）の取込直後の状態に戻しました。');
+  notify('POS CSV（11/1〜12/19）の取込直後の状態に戻しました。');
 }
 
 load();
